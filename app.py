@@ -35,6 +35,7 @@ from urllib.parse import quote, urlencode
 from flask import Flask, request, jsonify, send_from_directory, make_response, session, redirect
 from flask_cors import CORS
 from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import HTTPException
 from Crypto.PublicKey import RSA
 from Crypto.Signature import pkcs1_15
 from Crypto.Hash import SHA256
@@ -88,6 +89,27 @@ app.register_blueprint(admin_bp)
 
 from branch_admin import branch_admin_bp
 app.register_blueprint(branch_admin_bp)
+
+
+@app.errorhandler(Exception)
+def api_json_error_handler(error):
+    """Return JSON for API failures so checkout-start never receives Flask's HTML 500 page."""
+    if not request.path.startswith('/api/'):
+        if isinstance(error, HTTPException):
+            return error
+        db.session.rollback()
+        print(f"PAGE_ERROR path={request.path} type={type(error).__name__}: {error}")
+        return app.response_class(
+            '<!doctype html><meta charset="utf-8"><h1>Internal Server Error</h1>',
+            mimetype='text/html; charset=utf-8',
+            status=500,
+        )
+    status_code = error.code if isinstance(error, HTTPException) else 500
+    if status_code >= 500:
+        db.session.rollback()
+        print(f"API_ERROR path={request.path} type={type(error).__name__}: {error}")
+    message = error.description if isinstance(error, HTTPException) else 'Internal server error'
+    return jsonify({'error': message, 'error_type': type(error).__name__}), status_code
 
 # 创建数据库表 + 轻量迁移：添加可能缺失的列
 with app.app_context():
@@ -201,10 +223,11 @@ with app.app_context():
         _checkout_cols = {c['name'] for c in _sa_inspect(db.engine).get_columns('checkout_sessions')}
     except Exception:
         _checkout_cols = set()
+    _checkout_datetime_type = 'TIMESTAMP' if db.engine.dialect.name == 'postgresql' else 'DATETIME'
     for _scol, _ssql in [
         ("customer_snapshot_json", "ALTER TABLE checkout_sessions ADD COLUMN customer_snapshot_json TEXT"),
         ("shoplazza_pending_order_id", "ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_order_id VARCHAR(128)"),
-        ("shoplazza_pending_created_at", "ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_created_at DATETIME"),
+        ("shoplazza_pending_created_at", f"ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_created_at {_checkout_datetime_type}"),
     ]:
         if _scol in _checkout_cols:
             continue
