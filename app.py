@@ -149,6 +149,7 @@ with app.app_context():
         _branch_cols = {c['name'] for c in _sa_inspect(db.engine).get_columns('branches')}
     except Exception:
         _branch_cols = set()
+    _migration_datetime_type = 'TIMESTAMP WITHOUT TIME ZONE' if db.engine.dialect.name == 'postgresql' else 'DATETIME'
     for _bcol, _bsql in [
         ("branch_type", "ALTER TABLE branches ADD COLUMN branch_type VARCHAR(20) DEFAULT 'standard'"),
         ("payment_provider_code", "ALTER TABLE branches ADD COLUMN payment_provider_code VARCHAR(40) DEFAULT 'diandianpay'"),
@@ -185,7 +186,7 @@ with app.app_context():
         ("shoplazza_payment_channels_snapshot", "ALTER TABLE branches ADD COLUMN shoplazza_payment_channels_snapshot TEXT"),
         ("shoplazza_script_tag_id", "ALTER TABLE branches ADD COLUMN shoplazza_script_tag_id VARCHAR(128)"),
         ("shoplazza_script_status", "ALTER TABLE branches ADD COLUMN shoplazza_script_status VARCHAR(20) DEFAULT 'unbound'"),
-        ("shoplazza_script_bound_at", "ALTER TABLE branches ADD COLUMN shoplazza_script_bound_at DATETIME"),
+        ("shoplazza_script_bound_at", f"ALTER TABLE branches ADD COLUMN shoplazza_script_bound_at {_migration_datetime_type}"),
         ("shoplazza_app_proxy_id", "ALTER TABLE branches ADD COLUMN shoplazza_app_proxy_id VARCHAR(128)"),
         ("shoplazza_app_proxy_path", "ALTER TABLE branches ADD COLUMN shoplazza_app_proxy_path VARCHAR(128)"),
         ("shoplazza_theme_backup_json", "ALTER TABLE branches ADD COLUMN shoplazza_theme_backup_json TEXT"),
@@ -223,11 +224,10 @@ with app.app_context():
         _checkout_cols = {c['name'] for c in _sa_inspect(db.engine).get_columns('checkout_sessions')}
     except Exception:
         _checkout_cols = set()
-    _checkout_datetime_type = 'TIMESTAMP' if db.engine.dialect.name == 'postgresql' else 'DATETIME'
     for _scol, _ssql in [
         ("customer_snapshot_json", "ALTER TABLE checkout_sessions ADD COLUMN customer_snapshot_json TEXT"),
         ("shoplazza_pending_order_id", "ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_order_id VARCHAR(128)"),
-        ("shoplazza_pending_created_at", f"ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_created_at {_checkout_datetime_type}"),
+        ("shoplazza_pending_created_at", f"ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_created_at {_migration_datetime_type}"),
     ]:
         if _scol in _checkout_cols:
             continue
