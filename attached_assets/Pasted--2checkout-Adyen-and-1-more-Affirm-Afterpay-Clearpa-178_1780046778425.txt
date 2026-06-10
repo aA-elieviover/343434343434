@@ -1,0 +1,299 @@
+添加收款服务
+按支付方式搜索
+按收款提供商搜索
+2checkout
+
+Adyen
+
+and 1 more
+Affirm
+
+按自己的节奏去付款
+Afterpay / Clearpay
+
+使用Afterpay / Clearpay，您可以立即收到产品，并支持短期内以分四期的方式便捷付款。
+Aiglobalpay
+
+AIO
+
+AIO Cashier
+
+Airsecurecard
+
+and 20 more
+Airwallex
+
+and 10 more
+Alipay
+
+支付宝致力于提供“简单、安全、快速”的支付解决方案。
+Allinpay
+
+Amazon Pay
+
+Amazon Pay 是为 Amazon 客户提供的一项服务，为您提供一种快速安全的在线结账方式
+APG Worldwide
+
+APG全球外卡收款
+
+AsiaBill
+
+and 21 more
+Atome
+
+使用Atome，您可以在不同商店中将款项分为3期免息分期付款
+aurellix
+
+Authorize.net
+
+Aventra
+
+Aventra Payment
+
+Checkout.com
+
+Citcon
+
+and 4 more
+clipspay
+
+and 27 more
+Clipspay-Card
+
+Clipspay.com
+
+and 22 more
+DigiTop Checkout
+
+and 1 more
+DigiTop Payment
+
+dLocal
+
+and 4 more
+Doit Payment
+
+DootokPay
+
+DukPay Payment
+
+DukPay Payment Complex
+
+and 2 more
+ebanx
+
+and 14 more
+EMBRACY
+
+Faropay
+
+Fireantpay
+
+Fireantpay(For UK merchants)
+
+FortunePay
+
+FortunePay(APM)
+
+and 10 more
+Futurepay
+
+Futurepay
+
+Futurepay-Apple Pay
+
+Glocalpay
+
+Glocalpay3f
+
+Glocash
+
+Glocash Payment
+
+GoAllPay
+
+and 22 more
+HitPay Payment App
+
+and 3 more
+Infini
+
+ipasspay
+
+iPayLinks
+
+JPAY
+
+JPAY_APM
+
+and 5 more
+KetaiPay
+
+Klarna
+
+Klarna致力于为全球各类商户接入高转化率的海外本地支付方式。
+Ksher
+
+kumai
+
+kumai cashier
+
+LaPay
+
+and 7 more
+LianLianPay
+
+and 1 more
+Liquido
+
+LoodaPay
+
+Moneris
+
+Monetapay
+Moozumi
+
+Moozumi-Checkout
+
+and 21 more
+Motonpay
+
+Motopay
+
+Mycloudtech
+
+Netsmax
+
+Nova2pay
+
+Oceanpayment
+
+and 62 more
+OLINK SOLUTION LIMITED
+
+ONERWAY
+
+Onerway
+
+ONERWAY(Direct)
+
+and 1 more
+OnlyPay
+
+OnlyPay 托管收银台
+
+Pacypay
+
+and 29 more
+Pagsmile
+
+and 113 more
+PayEase
+
+PayerMax
+
+and 4 more
+PayKKa
+
+and 3 more
+PayKKa Checkout
+
+and 3 more
+Payloop(Credit Card)
+
+Payloop(Paypal Credit Card)
+
+Payloop(Paypal)
+
+Payoneer
+
+and 9 more
+PayPal
+
+一键关联您的PayPal账户，全方位满足您的在线收款需求。
+and 1 more
+Payssion
+
+and 138 more
+PhotonPay
+
+PingPong Checkout
+
+RightPay
+
+Safety Payment
+
+Sezzle
+
+使用Sezzle，享受4期免息！
+SnapPay
+
+StablePay
+
+STAR SAAS
+
+and 1 more
+STAR SAAS (Direct)
+
+Stripe
+
+and 8 more
+SuntonePay
+
+TopCloud
+
+TopCloudCashier
+
+UeePay
+
+UeePay Check Out
+
+Union cloud
+
+Unlimint
+
+uPrimerPay
+
+UseePay
+
+and 1 more
+Volt
+
+Volt正在建设全球实时支付的基础设施。
+Wechat Pay
+
+中国领先的第三方支付平台 ｜ 微信支付提供安全快捷的支付收款产品。
+WhaletPayment
+
+and 34 more
+Wintopay
+
+Wondergate
+
+Wondergate-Checkout
+
+and 21 more
+Wooshpay
+
+Wooshpay
+
+WooshPay-Direct
+
+Worldpay
+
+Worldpay (For UK merchants)
+
+Xborderpay
+
+Xendit
+
+xfpayment
+
+YouEZPay
+
+Zealpay
+
+手动支付
+
+手动支付可以通过自定义支付方式让客户在您的在线商店之外进行付款。
+飞来汇全球收单

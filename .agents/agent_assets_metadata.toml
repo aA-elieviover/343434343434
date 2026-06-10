@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "13Jw0lTz8CRulKHp8id4g"
+uri = "file://H5_APP_API.md"
+type = "text"
+title = "H5 / App 技术方 API 对接文档（最新）"

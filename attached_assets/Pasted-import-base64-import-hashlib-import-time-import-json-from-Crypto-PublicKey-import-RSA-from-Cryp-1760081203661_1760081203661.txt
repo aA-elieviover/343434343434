@@ -1,0 +1,155 @@
+import base64
+import hashlib
+import time
+import json
+from Crypto.PublicKey import RSA
+from Crypto.Signature import pkcs1_15
+from Crypto.Hash import SHA256
+import requests
+
+# ------------------------------ 商户密钥和公钥配置 ------------------------------
+private_key_str = '''-----BEGIN PRIVATE KEY-----
+MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQCVN0IaShSyiFJH
+pKa1Ous8D3X8XbC52RFHFS+lF+7mTHwHThO5bs8yGNbQWjZNa+ECQR/c77O8jJl8
+UDCMdw1+kbZGYoCTwErVP73BxIOTc062AOG3OtfH/Rck7HXl2EBUXR7wLJOooX9x
+hFaKaxVD9VSRqPx0SAfhCe6dAhz0Oh4dAykY5rhvEpaSljoBBEm5y458d3G/HWP/
+V5Ugw6upIKLmnWqnvk7m4Iny2XDL90TfnP/a8aBGiA1B1uPocDz8ktE//oQrg43k
+MHUS7pWGmMYV8najaaWWE+n2P/fyDT6YvzpsW2PdgdUCxifv9+tLivJeSKVPQkl/
+3ReUsYEfAgMBAAECggEBAI5pp/BZZfmjPAxerDFqI1s2UmBjtykZcHEMWmXSOtOY
+igOa1B52ENB6foNqpkssPBuftl5ydHPvKQpJqpxVgA6d2X7Bwn/B1mpDJMOL4BxZ
+v/TbUJJFWe7osi8uc7PDuloKal3F3cPjJzRbnxEK9MfgnS9MPm5o1QRGK3O0sZex
+a7rmrSus10zB6z7H7x/8G6eaZfO4UyLDQSirm9+2IgX6is5BRHBHcl1x9ktcNvTC
+tTN6EL0HD0PRq2FpB7zKLSRYUxJJRXxHsXBGjQVeTBS9G7xaSau8jV+5fwAhDZ+F
+vJ1ECzDEPO9jQTq32RxRt7Ssht8xt8d+vbHz7RpkZ/kCgYEA4BwpYiSM5j9wxogN
+pvt81xbzGRvzujuFWc1kEA0hI1boZ2jZcGxUZEz/cXOCUkwopJzpwQYMUd1Bvs3A
+qN6Bo+g8mR9J3nDt/B3Hu8eiw8+dDuQz1yD5aogFTpHPS/xF7yCuEpzJDKrDOFoW
+FDJAwJGxyXhXDsElXd8xSIwy3isCgYEAqnLdsqDVVE03zRmDKwlQYG2wKrMPlq1e
+D8lDP9AmGbeVYIP3P8ZJZYQoUcuRA7QvF+Aud1pJ7z8DQvoZecDdIElpAvr5CfJf
+UyGCtCEdU8zGz2v39G5FtdEqQDb060PXzcbRW/t/cPrxU8lyOTSvefgP1UeQAxEB
+qWIJXqTSIt0CgYEAzhJXIz2EqftP0d4s34yEQKuDoWUIeghdGDQ6fF/2Rq6VSPEq
+b6vM9eWvRTz3aoFJJgR7FNhg363Z1H8RVrYy8uqLPil9HSMuUhN4I3zwd6kiPB0u
+ZfSWI5UrfBGrUa2JCNc9+TNd01354IlFoBCNZgUSO7WCJ7kGiQjAInt4Er0CgYEA
+pmA3HRy2/3HcTRxhF8ogpe+LrTJZvgd+MESRmyFvf1zet3Y5CwxfKnNk8+qTo5zm
+9xRB5wi/8IN+iIseAOWMMu7VTS5zlwz5lWi5b2B/gwP48BEA2Jwm+YGxDztVuKvh
+Y6B1TabhUAPzOokBMOvHeXP06IfQ/91C1Pa4FKUn5RUCgYAj/PNxgyrToAbSsoo/
+vzHFTt1ODZHaYjGuEnwKcs7Ya+mRFz1YdY4XRBksZho9aEbe2Y8298Mm2GST2BA/
+xA54JDOs4qyPgLOHt2rlgdxkoaq8MX8nIZmGicNZAihhwxCjb1S4AAhj1q1r+9Qe
+XhajtolOEAEQDBhMQ/Rl4NrOmQ==
+-----END PRIVATE KEY-----'''
+
+# 商户 ID
+merchant_id = "acct_KsGCRmobwxsZcs4Y"  # 替换为您的商户 ID
+secret_key = b"b6c250d712a94682b3c94769d1fff61b"  # 替换为您的商户密钥（用于生成签名）
+
+# ------------------------------ 签名生成 ------------------------------
+
+# 步骤 1：构建待签名内容
+timestamp = str(int(time.time() * 1000))  # 当前时间戳（毫秒）
+timezone = "Asia/Shanghai"  # 时区
+
+# 请求体数据（模拟支付请求体）
+request_body = {
+    "merchant_id": merchant_id,
+    "env": {
+        "terminal_type": "WEB",
+        "client_ip": "143.45.4.222",
+        "browser_info": {
+            "user_agent": "Mozilla/5.0 (compatible; MSIE 7.0; Windows NT 5.1; Trident/5.1)"
+        }
+    },
+    "order": {
+        "merchant_order_id": "99999921599",  # 替换为实际的订单 ID
+        "shipping": {
+            "shipping_name": {
+                "first_name": "KING",
+                "last_name": "MIsa",
+                "full_name": "KING MIsa"
+            },
+            "shipping_address": {
+                "country": "US",
+                "state": "TX",
+                "city": "Austin",
+                "address1": "789 Oak Ave",
+                "zip_code": "78701"
+            },
+            "email": "example@example.com",
+            "phone": "+864-281-1794",
+            "carrier": "USPS"
+        },
+        "payment_amount": {
+            "currency": "USD",
+            "value": 1000
+        },
+        "payment_method": {
+            "payment_type": "CARD",
+            "payment_data": {
+                "country": "US",
+                "card_number": "4111111111111111",  # 使用测试卡号
+                "expiry_year": "30",
+                "expiry_month": "03",
+                "cvv": "737",
+                "card_holder_name": {
+                    "first_name": "KING",
+                    "last_name": "MIsa",
+                    "full_name": "KING MIsa"
+                },
+                "billing_address": {
+                    "country": "US",
+                    "state": "TX",
+                    "city": "Austin",
+                    "address1": "789 Oak Ave",
+                    "zip_code": "78701"
+                },
+                "requires_3ds": False
+            }
+        },
+        "metadata": {
+            "shop": "happy",
+            "domain": "example.com"
+        }
+    },
+    "redirect_url": "https://example.com/return"
+}
+
+# 将请求体转换为字符串
+request_body_str = json.dumps(request_body, separators=(',', ':'))
+
+# 拼接待签名内容
+data_to_sign = f"{merchant_id}.{timestamp}.{timezone}.{request_body_str}"
+
+# 打印待签名内容进行调试
+print("待签名内容:", data_to_sign)
+
+# 步骤 2：生成签名（使用 RSA 私钥和 SHA256）
+private_key = RSA.import_key(private_key_str)  # 加载私钥（直接用字符串方式）
+data_hash = SHA256.new(data_to_sign.encode())  # 对待签名内容进行 SHA-256 哈希
+signature = pkcs1_15.new(private_key).sign(data_hash)  # 使用私钥对哈希值进行签名
+
+# 步骤 3：将签名进行 Base64 编码
+encoded_signature = base64.b64encode(signature).decode('utf-8')
+
+# 打印生成的签名
+print("生成的签名:", encoded_signature)
+
+# 请求头
+headers = {
+    'Content-Type': 'application/json; charset=UTF-8',
+    'signature': encoded_signature,  # 请求头中的签名字段
+    'timestamp': timestamp,  # 当前时间戳（毫秒）
+    'timezone': timezone,  # 时区
+    'User-Agent': 'Apifox/1.0.0 (https://apifox.com)'  # 用户代理
+}
+
+# ------------------------------ 发送请求 ------------------------------
+url = "https://test-api.diandianpay.com/api/v1/payment"  # 测试环境 URL
+response = requests.post(url, json=request_body, headers=headers)
+
+# 打印请求响应
+print("响应状态码:", response.status_code)
+print("响应内容:", response.json())
+
+# 检查响应头中是否有 signature 字段
+if 'signature' in response.headers:
+    print("响应头中的签名:", response.headers['signature'])
+else:
+    print("响应头中没有 signature 字段")

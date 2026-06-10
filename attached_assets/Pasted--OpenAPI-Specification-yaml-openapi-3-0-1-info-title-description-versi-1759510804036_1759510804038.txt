@@ -1,0 +1,796 @@
+# 发起支付
+
+## OpenAPI Specification
+
+```yaml
+openapi: 3.0.1
+info:
+  title: ''
+  description: ''
+  version: 1.0.0
+paths:
+  /api/v1/payment:
+    post:
+      summary: 发起支付
+      deprecated: false
+      description: ''
+      tags:
+        - 收单
+      parameters:
+        - name: Content-Type
+          in: header
+          description: 表明 RFC2616 中定义的请求报文的媒体类型
+          required: true
+          example: application/json; charset=UTF-8
+          schema:
+            type: string
+        - name: signature
+          in: header
+          description: 包含请求的签名值
+          required: true
+          example: '*********'
+          schema:
+            type: string
+        - name: timestamp
+          in: header
+          description: Unix 时间戳（毫秒）
+          required: true
+          example: '1743487706607'
+          schema:
+            type: string
+        - name: timezone
+          in: header
+          description: 时区(根据跟随设定的时间戳)
+          required: true
+          example: Asia/Shanghai
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order:
+                  type: object
+                  properties:
+                    goods:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          goods_id:
+                            type: string
+                            description: 识别商品的专属 ID
+                            maxLength: 64
+                            x-apifox-mock: '{{$string.uuid}}'
+                          goods_name:
+                            type: string
+                            description: 商品名称
+                            maxLength: 256
+                            x-apifox-mock: Product 1
+                          goods_category:
+                            type: string
+                            maxLength: 64
+                            description: 商品的类别。如果商品有多级分类
+                            x-apifox-mock: food
+                          goods_quantity:
+                            type: integer
+                            description: 商品数量
+                            minimum: 1
+                            x-apifox-mock: '1'
+                          goods_url:
+                            type: string
+                            description: 用户下单的网站链接
+                            x-apifox-mock: https://example.com/product/food
+                            maxLength: 2048
+                          delivery_method_type:
+                            type: string
+                            maxLength: 32
+                            description: |-
+                              商品的配送方式。有效值为：
+
+                              PHYSICAL: 表示配送方式为实物配送。
+                              DIGITAL: 表示配送方式为数字交付。
+                            x-apifox-mock: PHYSICAL
+                          goods_img_url:
+                            type: string
+                            description: 商品图片链接
+                            x-apifox-mock: https://example.com/product/food.png
+                            maxLength: 2048
+                          goods_price:
+                            type: integer
+                            description: >-
+                              以最小币种单位的正整数形式表示的金额值。例如，如果币种是USD金额是$1.00，则将此参数的值设置为100。或者如果币种是JPY，金额是¥1，则将此参数的值设置为1。
+                            x-apifox-mock: '5000'
+                        x-apifox-orders:
+                          - goods_id
+                          - goods_name
+                          - goods_category
+                          - goods_quantity
+                          - goods_price
+                          - goods_url
+                          - delivery_method_type
+                          - goods_img_url
+                        required:
+                          - goods_id
+                          - goods_name
+                          - goods_category
+                          - goods_quantity
+                          - goods_url
+                          - delivery_method_type
+                          - goods_price
+                        description: 最多可包含100个
+                      description: 商品信息，包括订单中商品的 ID、名称、价格和数量。
+                    shipping:
+                      properties:
+                        email:
+                          type: string
+                          description: 客户电子邮件
+                          x-apifox-mock: '{{$internet.exampleEmail}}'
+                          maxLength: 64
+                        carrier:
+                          type: string
+                          description: 实体产品的配送服务提供商，如 FedEx、UPS 或 USPS。
+                          x-apifox-mock: USPS
+                        phone:
+                          type: string
+                          maxLength: 16
+                          description: 客户手机号
+                          x-apifox-mock: '+15592377661'
+                        shipping_name:
+                          type: object
+                          properties:
+                            first_name:
+                              type: string
+                              maxLength: 32
+                              description: 名字
+                              x-apifox-mock: Demo
+                            last_name:
+                              type: string
+                              maxLength: 32
+                              description: 姓
+                              x-apifox-mock: Demo
+                            full_name:
+                              type: string
+                              description: 全名
+                              maxLength: 128
+                              x-apifox-mock: DemoDemo
+                          x-apifox-orders:
+                            - first_name
+                            - last_name
+                            - full_name
+                          description: '收款人的名称。 '
+                          required:
+                            - first_name
+                            - last_name
+                            - full_name
+                        shipping_address:
+                          type: object
+                          properties:
+                            state:
+                              type: string
+                              description: >-
+                                对于信用卡支付，如果您的商业实体位于美国，且银行卡发行国家为加拿大、美国或英国，请设置一个遵循ISO
+                                3166-2准的包含两到三个字符的地区代码。
+                              x-apifox-mock: CA
+                              maxLength: 32
+                            city:
+                              type: string
+                              maxLength: 32
+                              description: 城市、区、郊区、城镇或村庄名称。
+                              x-apifox-mock: Fresno
+                            address1:
+                              type: string
+                              description: 地址行1，例如街道地址、邮政信箱和公司名称。
+                              maxLength: 256
+                              x-apifox-mock: 1362 Fresno St
+                            address2:
+                              type: string
+                              description: 地址行2，例如公寓、套房、单元和建筑信息。
+                              maxLength: 256
+                            country:
+                              type: string
+                              description: 二位字母的国家或地区代码。更多信息，请参阅 ISO 3166 国家代码标准。
+                              maxLength: 2
+                              x-apifox-mock: US
+                            zip_code:
+                              type: string
+                              description: 邮政编码或 ZIP 码。
+                              maxLength: 32
+                              x-apifox-mock: '93706'
+                          x-apifox-orders:
+                            - country
+                            - state
+                            - city
+                            - address1
+                            - address2
+                            - zip_code
+                          required:
+                            - country
+                            - city
+                            - address1
+                            - zip_code
+                            - state
+                      x-apifox-orders:
+                        - shipping_name
+                        - shipping_address
+                        - email
+                        - phone
+                        - carrier
+                      description: |-
+                        <span style="color: red; font-weight: bold;">
+                        注：电商场景下该对象为必填。如果传入该对象，其内部的所有必填字段也必须一并传入。
+                        </span>
+                        配送信息，包括收件人（姓名、电话号码、电子邮件和配送地址）的信息，以及配送服务提供商的信息。
+                      required:
+                        - shipping_name
+                        - shipping_address
+                        - email
+                        - phone
+                      x-apifox-refs: {}
+                      type: object
+                    payment_amount:
+                      type: object
+                      properties:
+                        currency:
+                          type: string
+                          maxLength: 3
+                          description: 币种代码，值为遵循 ISO 4217 标准的三位币种代码。
+                          x-apifox-mock: USD
+                        value:
+                          type: integer
+                          description: >-
+                            以最小币种单位的正整数形式表示的金额值。例如，如果币种是USD金额是$1.00，则将此参数的值设置为100
+                          minimum: 1
+                          x-apifox-mock: '5000'
+                      x-apifox-orders:
+                        - currency
+                        - value
+                      required:
+                        - currency
+                        - value
+                      description: 支付金额
+                    payment_method:
+                      type: object
+                      properties:
+                        payment_type:
+                          type: string
+                          description: |-
+                            支付方式选项中包含的支付类型包括：
+                            CARD：信用卡或借记卡支付
+                            PAYPAL：使用 PayPal 账户进行支付
+                          x-apifox-mock: CARD
+                        payment_data:
+                          type: object
+                          properties:
+                            cvv:
+                              type: string
+                              description: |+
+                                卡验证码（CVV），也称为卡片安全码（CSC）或卡片验证代码（CVC）。
+
+                              maxLength: 4
+                              x-apifox-mock: '123'
+                            expiry_year:
+                              type: string
+                              description: 银行卡的到期年份。输入年份的最后两位数字。例如，如果到期年份是2025，此参数的值为 25
+                              maxLength: 2
+                              x-apifox-mock: '34'
+                            expiry_month:
+                              type: string
+                              description: 银行卡的过期月份。传入表示月份的两位数字。例如，如果过期月份是二月，此参数的值为 02
+                              maxLength: 2
+                              x-apifox-mock: '05'
+                            card_number:
+                              type: string
+                              description: 银行卡号
+                              x-apifox-mock: '{{$finance.creditCardNumber}}'
+                            card_holder_name:
+                              type: object
+                              properties:
+                                first_name:
+                                  type: string
+                                  description: 持卡人的名
+                                  maxLength: 32
+                                  x-apifox-mock: Demo
+                                last_name:
+                                  type: string
+                                  maxLength: 32
+                                  description: 持卡人的姓氏
+                                  x-apifox-mock: Demo
+                                full_name:
+                                  type: string
+                                  description: 持卡人的全名
+                                  maxLength: 128
+                                  x-apifox-mock: DemoDemo
+                              x-apifox-orders:
+                                - first_name
+                                - last_name
+                                - full_name
+                              required:
+                                - first_name
+                                - last_name
+                                - full_name
+                            billing_address:
+                              type: object
+                              properties:
+                                state:
+                                  type: string
+                                  description: >-
+                                    对于信用卡支付，如果您的商业实体位于美国，且银行卡发行国家为加拿大、美国或英国，请设置一个遵循ISO
+                                    ISO 3166-2标准的包含两到三个字符的地区代码。
+                                  x-apifox-mock: CA
+                                city:
+                                  type: string
+                                  maxLength: 32
+                                  description: 城市、区、郊区、城镇或村庄名称。
+                                  x-apifox-mock: Fresno
+                                address1:
+                                  type: string
+                                  description: 地址行1，例如街道地址、邮政信箱和公司名称。
+                                  maxLength: 256
+                                  x-apifox-mock: 1362 Fresno St
+                                address2:
+                                  type: string
+                                  description: 地址行2，例如公寓、套房、单元和建筑信息。
+                                  maxLength: 256
+                                country:
+                                  type: string
+                                  description: 二位字母的国家或地区代码。更多信息，请参阅 ISO 3166 国家代码标准。
+                                  maxLength: 2
+                                  x-apifox-mock: US
+                                zip_code:
+                                  type: string
+                                  description: 邮政编码或 ZIP 码。
+                                  maxLength: 32
+                                  x-apifox-mock: '93706'
+                              x-apifox-orders:
+                                - country
+                                - state
+                                - city
+                                - address1
+                                - address2
+                                - zip_code
+                              required:
+                                - country
+                                - city
+                                - address1
+                                - zip_code
+                                - state
+                              description: |-
+                                <span style="color: red; font-weight: bold;">
+                                注：电商场景下该对象为必填。如果传入该对象，其内部的所有必填字段也必须一并传入。
+                                </span>
+                            country:
+                              type: string
+                              description: 二位字母的国家或地区代码。更多信息，请参阅 ISO 3166 国家代码标准。
+                              x-apifox-mock: US
+                            requires_3ds:
+                              type: boolean
+                              x-apifox-mock: 'false'
+                              description: 是否开启3ds验证
+                          x-apifox-orders:
+                            - country
+                            - card_number
+                            - expiry_year
+                            - expiry_month
+                            - cvv
+                            - card_holder_name
+                            - billing_address
+                            - requires_3ds
+                          required:
+                            - card_number
+                            - cvv
+                            - expiry_year
+                            - expiry_month
+                            - country
+                            - requires_3ds
+                          x-apifox-refs: {}
+                      x-apifox-orders:
+                        - payment_type
+                        - payment_data
+                      description: 商户或收单机构用于收款的支付方式。
+                      required:
+                        - payment_type
+                        - payment_data
+                    metadata:
+                      type: object
+                      properties:
+                        shop:
+                          type: string
+                          x-apifox-mock: happy
+                        domain:
+                          type: string
+                          x-apifox-mock: example.com
+                      x-apifox-orders:
+                        - shop
+                        - domain
+                      description: 自定义源数据以key/value表示
+                    merchant_order_id:
+                      type: string
+                      maxLength: 64
+                      description: 商户生成的唯一订单 ID，用于后续交易追踪与客户服务。
+                      x-apifox-mock: '{{$string.uuid}}'
+                  x-apifox-orders:
+                    - merchant_order_id
+                    - goods
+                    - shipping
+                    - payment_amount
+                    - payment_method
+                    - metadata
+                  required:
+                    - merchant_order_id
+                    - payment_amount
+                    - payment_method
+                env:
+                  type: object
+                  properties:
+                    terminal_type:
+                      type: string
+                      description: |-
+                        商户服务适用的终端类型。有效值为：
+
+                        WEB: 客户端终端类型为网站，通过 PC 浏览器打开。
+                        WAP: 客户端终端类型为 H5 页面，通过移动浏览器打开。
+                        APP: 客户端终端类型为移动应用。
+                        MINI_APP: 商户端的终端类型为手机小程序。 
+                      x-apifox-mock: WEB
+                    browser_info:
+                      type: object
+                      properties:
+                        accept_header:
+                          type: string
+                          description: 用户浏览器的请求头信息
+                          maxLength: 2048
+                        java_enabled:
+                          type: boolean
+                          description: 用户浏览器是否支持运行 Java
+                          x-apifox-mock: 'true'
+                        java_script_enabled:
+                          type: boolean
+                          description: 用户浏览器是否支持运行 JavaScript
+                          x-apifox-mock: 'false'
+                        language:
+                          type: string
+                          description: >-
+                            用户浏览器的语言。该值通过浏览器的navigator.language属性（根据 IETF BCP 47
+                            定义）获取
+                          maxLength: 32
+                          x-apifox-mock: en_US
+                        user_agent:
+                          type: string
+                          description: 用户的浏览器用户代理
+                          maxLength: 2048
+                          x-apifox-mock: '{{$internet.userAgent}}'
+                      x-apifox-orders:
+                        - user_agent
+                        - accept_header
+                        - java_enabled
+                        - java_script_enabled
+                        - language
+                      description: 下单的浏览器环境信息
+                      required:
+                        - user_agent
+                    client_ip:
+                      type: string
+                      description: 客户IP地址
+                      maxLength: 64
+                      x-apifox-mock: '{{$internet.ip}}'
+                    device_info:
+                      type: object
+                      properties:
+                        time_zone_offset:
+                          type: integer
+                          minimum: -720
+                          maximum: -720
+                          x-apifox-mock: '-120'
+                          description: >-
+                            UTC
+                            时间与用户浏览器本地时间的时差，以分钟为单位。该值通过使用getTimezoneOffset()属性获取。例如，如果用户浏览器的本地时间为
+                            UTC+2，此参数的值为-120。
+                        device_language:
+                          type: string
+                          description: 用户下单设备的语言
+                          x-apifox-mock: en_US
+                          maxLength: 32
+                        device_token_id:
+                          type: string
+                          description: 设备的令牌标识
+                          x-apifox-mock: '{{$string.uuid}}'
+                          maxLength: 256
+                        screen_width:
+                          type: integer
+                          x-apifox-mock: '768'
+                          description: 用户设备的屏幕宽度（以像素为单位）。
+                        screen_height:
+                          type: integer
+                          x-apifox-mock: '1024'
+                          description: 用户设备的屏幕高度（以像素为单位）。
+                        color_depth:
+                          type: integer
+                          description: >-
+                            用户浏览器的色彩深度，以每像素位数表示。值通过浏览器的 screen.colorDepth
+                            属性获取。有效值为 1, 4, 8, 15, 16, 24, 30, 32, 或 48。例如，8
+                            表示8位色彩深度。 
+                      x-apifox-orders:
+                        - time_zone_offset
+                        - device_language
+                        - device_token_id
+                        - screen_width
+                        - screen_height
+                        - color_depth
+                  x-apifox-orders:
+                    - terminal_type
+                    - client_ip
+                    - browser_info
+                    - device_info
+                  required:
+                    - terminal_type
+                    - client_ip
+                    - browser_info
+                redirect_url:
+                  type: string
+                  description: 用户完成支付后被重定向到的商户页面链接。
+                  x-apifox-mock: https://example.com/reutrn
+                  maxLength: 2048
+                merchant_id:
+                  type: string
+                  description: 商户唯一标识符
+                  x-apifox-mock: '1'
+              x-apifox-orders:
+                - merchant_id
+                - env
+                - order
+                - redirect_url
+              required:
+                - order
+                - env
+                - redirect_url
+                - merchant_id
+            examples:
+              '1':
+                value:
+                  merchant_id: '1'
+                  env:
+                    terminal_type: WEB
+                    client_ip: 143.45.4.222
+                    browser_info:
+                      user_agent: >-
+                        Mozilla/5.0 (compatible; MSIE 7.0; Windows NT 5.1;
+                        Trident/5.1)
+                  order:
+                    merchant_order_id: '123456'
+                    shipping:
+                      shipping_name:
+                        first_name: KING
+                        last_name: MIsa
+                        full_name: KING MIsa
+                      shipping_address:
+                        country: US
+                        state: TX
+                        city: Austin
+                        address1: 789 Oak Ave
+                        address2: ''
+                        zip_code: '78701'
+                      email: example@example.com
+                      phone: +864-281-1794
+                      carrier: USPS
+                    payment_amount:
+                      currency: USD
+                      value: 1000
+                    payment_method:
+                      payment_type: CARD
+                      payment_data:
+                        country: US
+                        card_number: '4111111111111111'
+                        expiry_year: '30'
+                        expiry_month: '03'
+                        cvv: '737'
+                        card_holder_name:
+                          first_name: KING
+                          last_name: MIsa
+                          full_name: KING MIsa
+                        billing_address:
+                          country: US
+                          state: TX
+                          city: Austin
+                          address1: 789 Oak Ave
+                          address2: ''
+                          zip_code: '78701'
+                        requires_3ds: false
+                    metadata:
+                      shop: happy
+                      domain: example.com
+                  redirect_url: https://example.com/return
+                summary: CARD (电商场景)
+              '2':
+                value:
+                  merchant_id: '1'
+                  env:
+                    terminal_type: WEB
+                    client_ip: 143.45.4.222
+                    browser_info:
+                      user_agent: >-
+                        Mozilla/5.0 (compatible; MSIE 7.0; Windows NT 5.1;
+                        Trident/5.1)
+                  order:
+                    merchant_order_id: '123456'
+                    payment_amount:
+                      currency: USD
+                      value: 100
+                    payment_method:
+                      payment_type: CARD
+                      payment_data:
+                        country: US
+                        card_number: '4111111111111111'
+                        expiry_year: '30'
+                        expiry_month: '03'
+                        cvv: '737'
+                        requires_3ds: false
+                  redirect_url: https://example.com/return
+                summary: CARD (虚拟场景)
+              '3':
+                value:
+                  merchant_id: '1'
+                  env:
+                    terminal_type: WEB
+                    client_ip: 143.45.4.222
+                    browser_info:
+                      user_agent: >-
+                        Mozilla/5.0 (compatible; MSIE 7.0; Windows NT 5.1;
+                        Trident/5.1)
+                  order:
+                    merchant_order_id: '123456'
+                    payment_amount:
+                      currency: USD
+                      value: 100
+                    payment_method:
+                      payment_type: PAYPAL
+                  redirect_url: https://example.com/return
+                summary: PAYPAL
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      amount:
+                        type: integer
+                        description: 以最小币种单位的正整数形式表示的金额值。例如，如果币种是USD金额是$1.00，则将此参数的值设置为100
+                      currency:
+                        type: string
+                        description: 币种代码，值为遵循 ISO 4217 标准的三位币种代码。
+                      id:
+                        type: string
+                        description: 点点系统唯一标识符
+                      merchant_order_id:
+                        type: string
+                        description: 商户生成的唯一订单 ID，用于后续交易追踪与客户服务。
+                      result:
+                        type: object
+                        properties:
+                          result_code:
+                            type: string
+                            description: |-
+                              业务状态
+                              SUCCEEDED 支付成功
+                              FAILED 支付失败
+                              PENDING 等待客户操作（通常是触发3DS）
+                          result_status:
+                            type: string
+                            description: |-
+                              接口响应状态
+                              S 表示接口调用成功
+                              F 表示接口调用失败
+                          result_message:
+                            type: string
+                            description: 通常是支付失败时存在该字段
+                        required:
+                          - result_code
+                          - result_status
+                        x-apifox-orders:
+                          - result_code
+                          - result_status
+                          - result_message
+                      next_action:
+                        type: object
+                        properties:
+                          redirect_url:
+                            type: string
+                            description: 将客户跳转至此网址以完成进一步操作（如支付或信息补充）
+                          return_url:
+                            type: string
+                            description: 完成或取消客户操作后跳转回商户页面的地址
+                        x-apifox-orders:
+                          - redirect_url
+                          - return_url
+                        description: 需要客户进一步操作
+                        required:
+                          - redirect_url
+                          - return_url
+                    required:
+                      - amount
+                      - currency
+                      - id
+                      - merchant_order_id
+                      - result
+                    x-apifox-orders:
+                      - amount
+                      - currency
+                      - id
+                      - merchant_order_id
+                      - result
+                      - next_action
+                required:
+                  - data
+                x-apifox-orders:
+                  - data
+              examples:
+                '1':
+                  summary: 支付成功
+                  value:
+                    data:
+                      amount: 100
+                      currency: USD
+                      id: pi_Lbb14SY2C8BbUWP5G7dWMghq
+                      merchant_order_id: '123456'
+                      result:
+                        result_code: SUCCEEDED
+                        result_status: S
+                '2':
+                  summary: 支付失败
+                  value:
+                    data:
+                      amount: 100
+                      currency: USD
+                      id: pi_Lbb14SY2C8BbUWP5G7dWMghq
+                      merchant_order_id: '123456'
+                      result:
+                        result_code: FAILED
+                        result_message: insufficient_funds
+                        result_status: S
+                '3':
+                  summary: 需要客户进一步操作
+                  value:
+                    data:
+                      amount: 100
+                      currency: USD
+                      id: pi_Lbb14SY2C8BbUWP5G7dWMghq
+                      merchant_order_id: '123456'
+                      next_action:
+                        redirect_url: >-
+                          https://example.com/static/payment/redirect?id=pi_Lbb14SY2C8BbUWP5G7dWMghq
+                        return_url: https://example.com/reutrn
+                      result:
+                        result_code: PENDING
+                        result_status: S
+                '4':
+                  summary: 请求参数有误
+                  value:
+                    data:
+                      result:
+                        result_code: COUNTRY_ERROR
+                        result_message: XX is not supported.
+                        status: F
+          headers: {}
+          x-apifox-name: 成功
+      security: []
+      x-apifox-folder: 收单
+      x-apifox-status: released
+      x-run-in-apifox: https://app.apifox.com/web/project/6052137/apis/api-273187335-run
+components:
+  schemas: {}
+  securitySchemes: {}
+servers:
+  - url: https://test-api.diandianpay.com
+    description: 测试环境
+  - url: https://api.diandianpay.com
+    description: 正式环境
+security: []
+
+```

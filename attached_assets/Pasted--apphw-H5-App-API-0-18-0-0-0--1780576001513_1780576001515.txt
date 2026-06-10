@@ -1,0 +1,141 @@
+编辑分部
+基础信息
+名称、类型、状态、费率、密码
+分部名称
+apphw
+分部类型
+
+H5 App API 分部
+手续费率 % (0-18.0)
+0.0
+状态
+
+启用
+重置密码（留空则不改，至少8位）
+分部 Logo
+未选择任何文件
+推荐直接上传图片。不上传、不清除，就保留当前 Logo。
+不用上传，改用图片 URL
+清除分部 Logo
+H5 App API
+App ID、Secret、通知回调、返回地址
+App ID
+app_CTUabuem2eAPGsm0cOPV9K
+Secret
+Secret 只在创建或重置时显示一次；请让对方服务端保存，不要放前端。
+重置 Secret（保存后显示新 Secret）
+默认支付结果通知 URL（可选）
+https://app.example.com/pay/notify
+默认支付后返回 URL（可选）
+https://app.example.com/pay/return
+API：POST /api/v1/h5/payment-sessions。请求必须带 external_order_id、amount_cents、currency、items，商品明细合计必须等于金额。签名头：X-App-Id、X-Timestamp、X-Nonce、X-Signature。签名内容：timestamp + "." + nonce + "." + raw_body，算法 HMAC-SHA256。支付成功通知也会使用同一套签名头回调给对方。
+给 H5 App 技术方的 API 文档
+复制完整 API 文档
+H5 App Payment API 接入文档
+
+说明
+- 商品、价格、折扣、运费由 H5 App 服务端计算。
+- H5 App 创建支付会话时必须传商品明细 items，items 合计必须等于 amount_cents。
+- Secret 只能放在 H5 App 服务端，不能放在前端页面或 App 包里。
+
+认证签名
+请求头：
+X-App-Id: app_CTUabuem2eAPGsm0cOPV9K
+X-Timestamp: Unix 秒级时间戳，5 分钟内有效
+X-Nonce: 每次请求随机字符串
+X-Signature: HMAC-SHA256 十六进制小写签名
+
+签名内容：
+message = timestamp + "." + nonce + "." + raw_body
+signature = HMAC_SHA256(secret, message).hexdigest()
+
+1. 创建支付会话
+POST https://10000000000-jiawenbaihuo.replit.app/api/v1/h5/payment-sessions
+
+请求 JSON 示例：
+{
+  "external_order_id": "H5ORDER10001",
+  "amount_cents": 1285,
+  "currency": "USD",
+  "notify_url": "https://h5.example.com/payment/notify",
+  "return_url": "https://h5.example.com/payment/return",
+  "items": [
+    {
+      "title": "Product A",
+      "sku": "SKU-A",
+      "quantity": 4,
+      "unit_amount_cents": 300,
+      "original_unit_amount_cents": 350,
+      "product_id": "p_1001",
+      "variant_id": "v_1001",
+      "image_url": "https://cdn.example.com/product-a.jpg"
+    },
+    {
+      "title": "Product B",
+      "sku": "SKU-B",
+      "quantity": 1,
+      "line_amount_cents": 85
+    }
+  ],
+  "customer": {
+    "email": "customer@example.com",
+    "phone": "+10000000000"
+  },
+  "metadata": {
+    "source": "h5_app"
+  }
+}
+
+成功响应示例：
+{
+  "session_id": "SESSION_TOKEN",
+  "external_order_id": "H5ORDER10001",
+  "merchant_order_id": "H5-xxxxxxxx",
+  "status": "open",
+  "amount_cents": 1285,
+  "currency": "USD",
+  "items": [],
+  "pay_url": "https://10000000000-jiawenbaihuo.replit.app/b/your-branch/?amount=12.85&currency=USD&order=H5ORDER10001&h5_session=SESSION_TOKEN",
+  "expires_at": "2026-06-01T12:00:00"
+}
+
+2. 查询订单状态
+GET https://10000000000-jiawenbaihuo.replit.app/api/v1/h5/orders/{external_order_id}
+同样需要带 X-App-Id / X-Timestamp / X-Nonce / X-Signature。GET 查询 raw_body 为空字符串。
+
+3. 支付成功回调
+我们会 POST notify_url，并带同一套签名头。回调 JSON 示例：
+{
+  "external_order_id": "H5ORDER10001",
+  "merchant_order_id": "H5-xxxxxxxx",
+  "status": "paid",
+  "amount_cents": 1285,
+  "currency": "USD",
+  "items": []
+}
+
+4. 联调测试卡（仅测试环境使用）
+说明：以下卡号只给 H5 App 技术方在沙盒/联调环境验证流程，不要展示给真实客户，也不要在生产环境使用。
+
+通用字段：
+- Expiry: 12 / 30
+- CVC: 123
+- Name: Test User
+- Billing country: US
+
+建议测试：
+- 4000000000000002：基础联调卡，用于验证签名、创建会话、打开 pay_url、提交支付、错误展示/回调链路。
+
+成熟联调流程：
+1. H5 App 服务端调用创建支付会话接口，拿到 pay_url。
+2. 在测试环境打开 pay_url，用测试卡提交支付。
+3. H5 App 服务端接收 notify_url 回调并校验 X-Signature。
+4. 再调用订单查询接口确认 external_order_id 的最终状态。
+5. 测试相同 external_order_id 重复提交，确认幂等返回同一个 session。
+6. 测试篡改 amount_cents 或 items，确认接口返回 409。
+
+重要规则
+- external_order_id 在同一个 App ID 下必须唯一。
+- 相同 external_order_id 重复提交，如果金额、币种、items 完全一致，会返回同一个 session，保证幂等。
+- 相同 external_order_id 但金额、币种或 items 不一致，会返回 409，防止篡改。
+- 客户打开 pay_url 后，支付金额由我们服务端 H5 session 锁定，前端改 URL 金额无效。

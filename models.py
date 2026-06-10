@@ -192,6 +192,9 @@ class CheckoutSession(db.Model):
     raw_items_json = db.Column(db.Text, nullable=False)
     cart_summary_json = db.Column(db.Text, nullable=False)
     return_url = db.Column(db.Text)
+    customer_snapshot_json = db.Column(db.Text)
+    shoplazza_pending_order_id = db.Column(db.String(128), index=True)
+    shoplazza_pending_created_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
     used_at = db.Column(db.DateTime)
@@ -206,6 +209,13 @@ class CheckoutSession(db.Model):
     def cart_summary(self):
         try:
             return json.loads(self.cart_summary_json or '{}')
+        except ValueError:
+            return {}
+
+    def customer_snapshot(self):
+        try:
+            data = json.loads(self.customer_snapshot_json or '{}')
+            return data if isinstance(data, dict) else {}
         except ValueError:
             return {}
 

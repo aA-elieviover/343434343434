@@ -1415,6 +1415,152 @@ ADMIN_TEMPLATE = '''
             color: var(--admin-text);
             letter-spacing: -.02em;
         }
+        .provider-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .provider-card {
+            padding: 0;
+            overflow: hidden;
+        }
+        .provider-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 20px 22px 16px;
+            border-bottom: 1px solid var(--admin-line);
+            background: linear-gradient(180deg, #ffffff, #f8fafc);
+        }
+        .provider-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .provider-title h3 {
+            margin: 0;
+            font-size: 18px;
+            color: var(--admin-text);
+            letter-spacing: -.02em;
+        }
+        .provider-code {
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: var(--admin-primary-soft);
+            color: var(--admin-primary);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .provider-status {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 0 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .provider-status.ready {
+            background: #dcfce7;
+            color: #15803d;
+        }
+        .provider-status.paused {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .provider-status.missing {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .provider-card-body {
+            padding: 16px 22px 20px;
+        }
+        .provider-summary {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .provider-field-summary {
+            padding: 10px 12px;
+            border: 1px solid var(--admin-line);
+            border-radius: 14px;
+            background: #fff;
+            min-width: 0;
+        }
+        .provider-field-summary .field-label {
+            margin-bottom: 6px;
+            color: var(--admin-muted);
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .provider-field-summary code {
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            color: #334155;
+            font-size: 12px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .provider-meta {
+            margin-bottom: 14px;
+            color: var(--admin-muted);
+            font-size: 12px;
+        }
+        .provider-config {
+            margin-top: 12px;
+            border: 1px solid var(--admin-line);
+            border-radius: 16px;
+            background: #f8fafc;
+            overflow: hidden;
+        }
+        .provider-config summary {
+            cursor: pointer;
+            padding: 13px 15px;
+            color: var(--admin-primary);
+            font-size: 13px;
+            font-weight: 800;
+            list-style: none;
+        }
+        .provider-config summary::-webkit-details-marker {
+            display: none;
+        }
+        .provider-config summary::before {
+            content: "+ ";
+        }
+        .provider-config[open] summary::before {
+            content: "- ";
+        }
+        .provider-config-inner {
+            padding: 0 15px 15px;
+        }
+        .provider-form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .provider-form-grid .form-group.full {
+            grid-column: 1 / -1;
+        }
+        .provider-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-top: 14px;
+        }
+        .provider-help {
+            margin: 8px 0 0;
+            color: var(--admin-muted);
+            font-size: 12px;
+            line-height: 1.6;
+        }
         .alert, .info-box {
             border-radius: 14px;
         }
@@ -1448,6 +1594,7 @@ ADMIN_TEMPLATE = '''
         }
         @media (max-width: 1180px) {
             .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .provider-grid { grid-template-columns: 1fr; }
             .filters form > div,
             .filters form > div:nth-child(1),
             .filters form > div:nth-child(3),
@@ -1463,6 +1610,17 @@ ADMIN_TEMPLATE = '''
             .tabs { top: 65px; border-radius: 18px; }
             .stats { grid-template-columns: 1fr; }
             .stat-card { min-height: 104px; }
+            .provider-card-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .provider-summary,
+            .provider-form-grid {
+                grid-template-columns: 1fr;
+            }
+            .provider-form-grid .form-group.full {
+                grid-column: auto;
+            }
             .filters form { grid-template-columns: 1fr; }
             .filters form > div,
             .filters form > div:nth-child(1),
@@ -1669,65 +1827,91 @@ ADMIN_TEMPLATE = '''
             <div class="alert {{ message_type }}">{{ message }}</div>
             {% endif %}
 
+            <div class="provider-grid">
             {% for status in provider_credentials %}
-            <div class="card">
-                <h2>{{ status.name }} <span style="font-size:12px;color:#666;">({{ status.code }})</span></h2>
-
-                <div class="info-box">
-                    <strong>状态：</strong>
-                    {% if status.configured and status.enabled %}
-                        <span style="color:#16a34a;">已配置 / 启用</span>
-                    {% elif status.configured %}
-                        <span style="color:#9a6700;">已配置 / 停用</span>
-                    {% else %}
-                        <span style="color:#dc2626;">未完整配置</span>
-                    {% endif %}
-                    {% if status.updated_at %}
-                        <br><strong>最后更新：</strong>{{ status.updated_at.strftime('%Y-%m-%d %H:%M:%S') }}{% if status.updated_by %} by {{ status.updated_by }}{% endif %}
-                    {% endif %}
-                    <br><strong>当前脱敏值：</strong>
-                    {% for field in status.credential_fields %}
-                        <br>{{ field.label }}：<code>{{ status.masked.get(field.name) }}</code>
-                    {% endfor %}
-                </div>
-
-                <form method="POST">
-                    <input type="hidden" name="action" value="update_payment_provider">
-                    <input type="hidden" name="provider_code" value="{{ status.code }}">
-                    <div class="form-group">
-                        <label>启用状态</label>
-                        <select name="enabled">
-                            <option value="1" {% if status.enabled %}selected{% endif %}>启用</option>
-                            <option value="0" {% if not status.enabled %}selected{% endif %}>停用</option>
-                        </select>
-                    </div>
-                    {% for field in status.credential_fields %}
-                    <div class="form-group">
-                        <label>{{ field.label }}{% if field.required %} <span style="color:#dc2626;">*</span>{% endif %}</label>
-                        {% if field.type == 'textarea' %}
-                        <textarea name="{{ field.name }}" rows="6" placeholder="{{ field.placeholder }}（留空表示不修改）"></textarea>
+                <div class="card provider-card">
+                    <div class="provider-card-header">
+                        <div>
+                            <div class="provider-title">
+                                <h3>{{ status.name }}</h3>
+                                <span class="provider-code">{{ status.code }}</span>
+                            </div>
+                            <div class="provider-meta">
+                                {% if status.updated_at %}
+                                    最后更新：{{ status.updated_at.strftime('%Y-%m-%d %H:%M:%S') }}{% if status.updated_by %} by {{ status.updated_by }}{% endif %}
+                                {% else %}
+                                    尚未保存过新配置
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if status.configured and status.enabled %}
+                            <span class="provider-status ready">已配置 / 启用</span>
+                        {% elif status.configured %}
+                            <span class="provider-status paused">已配置 / 停用</span>
                         {% else %}
-                        <input type="text" name="{{ field.name }}" placeholder="{{ field.placeholder }}（留空表示不修改）">
+                            <span class="provider-status missing">未完整配置</span>
                         {% endif %}
                     </div>
-                    {% endfor %}
 
-                    <button type="submit">保存 {{ status.name }} 配置（立即生效）</button>
-                </form>
+                    <div class="provider-card-body">
+                        <div class="provider-summary">
+                            {% for field in status.credential_fields %}
+                            <div class="provider-field-summary">
+                                <div class="field-label">{{ field.label }}</div>
+                                <code title="{{ status.masked.get(field.name) }}">{{ status.masked.get(field.name) }}</code>
+                            </div>
+                            {% endfor %}
+                        </div>
 
-                {% if status.code == 'diandianpay' %}
-                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-                    <h3 style="margin-bottom: 10px;">🔍 测试凭证打通情况</h3>
-                    <p style="color: #666; margin-bottom: 12px; font-size: 14px;">
-                        点击下方按钮，系统会用<strong>当前生效的凭证</strong>（商户ID + 私钥）真实调用 diandianpay 网关，判断凭证是否能正常签名和通过身份认证。
-                    </p>
-                    <button type="button" id="test-cred-btn" onclick="testCredentials()"
-                        style="background: #28a745;">🧪 测试凭证</button>
-                    <div id="test-cred-result" style="margin-top: 15px;"></div>
+                        <details class="provider-config">
+                            <summary>配置 / 更新 {{ status.name }} 凭证</summary>
+                            <div class="provider-config-inner">
+                                <form method="POST">
+                                    <input type="hidden" name="action" value="update_payment_provider">
+                                    <input type="hidden" name="provider_code" value="{{ status.code }}">
+                                    <div class="provider-form-grid">
+                                        <div class="form-group">
+                                            <label>启用状态</label>
+                                            <select name="enabled">
+                                                <option value="1" {% if status.enabled %}selected{% endif %}>启用</option>
+                                                <option value="0" {% if not status.enabled %}selected{% endif %}>停用</option>
+                                            </select>
+                                        </div>
+                                        {% for field in status.credential_fields %}
+                                        <div class="form-group {% if field.type == 'textarea' %}full{% endif %}">
+                                            <label>{{ field.label }}{% if field.required %} <span style="color:#dc2626;">*</span>{% endif %}</label>
+                                            {% if field.type == 'textarea' %}
+                                            <textarea name="{{ field.name }}" rows="5" placeholder="{{ field.placeholder }}（留空表示不修改）"></textarea>
+                                            {% else %}
+                                            <input type="text" name="{{ field.name }}" placeholder="{{ field.placeholder }}（留空表示不修改）">
+                                            {% endif %}
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+
+                                    <div class="provider-actions">
+                                        <button type="submit">保存 {{ status.name }} 配置</button>
+                                        <span class="provider-help">留空表示不修改原值；切换启用状态会立即影响新订单。</span>
+                                    </div>
+                                </form>
+
+                                {% if status.code == 'diandianpay' %}
+                                <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--admin-line);">
+                                    <h3 style="margin-bottom:8px;font-size:14px;">测试凭证打通情况</h3>
+                                    <p class="provider-help">
+                                        使用当前生效的商户ID和私钥真实调用 DiandianPay，判断签名和身份认证是否正常。
+                                    </p>
+                                    <button type="button" id="test-cred-btn" onclick="testCredentials()"
+                                        style="background:#28a745;margin-top:10px;">测试 DiandianPay 凭证</button>
+                                    <div id="test-cred-result" style="margin-top: 15px;"></div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </details>
+                    </div>
                 </div>
-                {% endif %}
-            </div>
             {% endfor %}
+            </div>
 
             <div class="card">
                 <h2>操作审计日志</h2>

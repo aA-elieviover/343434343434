@@ -7,6 +7,8 @@
     let currentCurrency = 'USD';
     let currentSessionId = '';
     let currentConfig = null;
+    let pendingCustomerTimer = null;
+    let pendingCustomerSignature = '';
 
     function money(cents, currency) {
         if (cents == null || isNaN(cents)) return '-';
@@ -692,6 +694,58 @@
         };
     }
 
+    function checkoutCustomerSnapshot() {
+        const holder = splitName(fieldValue('name'));
+        return {
+            customer: {
+                first_name: holder.first_name,
+                last_name: holder.last_name,
+                full_name: holder.full_name,
+                email: fieldValue('email'),
+                phone: fieldValue('phone')
+            },
+            shipping_address: {
+                address1: fieldValue('address'),
+                city: fieldValue('city'),
+                state: fieldValue('province'),
+                country: fieldValue('country') || 'US',
+                zip_code: fieldValue('zip')
+            }
+        };
+    }
+
+    function customerReadyForPending(snapshot) {
+        const c = snapshot.customer || {};
+        const a = snapshot.shipping_address || {};
+        return !!(currentSessionId && c.email && c.full_name && a.address1 && a.city && a.zip_code);
+    }
+
+    async function saveCheckoutCustomer(options) {
+        options = options || {};
+        const snapshot = checkoutCustomerSnapshot();
+        if (!customerReadyForPending(snapshot)) return null;
+        const signature = JSON.stringify(snapshot);
+        if (!options.force && signature === pendingCustomerSignature) return null;
+        pendingCustomerSignature = signature;
+        try {
+            const response = await fetch('/api/v1/checkout/session/' + encodeURIComponent(currentSessionId) + '/customer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: signature
+            });
+            return await response.json().catch(() => ({}));
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function scheduleCheckoutCustomerSave() {
+        if (pendingCustomerTimer) clearTimeout(pendingCustomerTimer);
+        pendingCustomerTimer = setTimeout(() => {
+            saveCheckoutCustomer();
+        }, 900);
+    }
+
     function expiryParts(value) {
         const d = digits(value);
         if (d.length < 4) return null;
@@ -1237,6 +1291,7 @@
             showInlineResult('error', 'Please enter a valid card expiry date in MM / YY format.');
             return;
         }
+        await saveCheckoutCustomer({ force: true });
         const holder = splitName(fullName);
         const orderId = 'HC' + Date.now() + Math.random().toString(16).slice(2, 8).toUpperCase();
         const confirmationSnapshot = customerConfirmationSnapshot(orderId);
@@ -1387,8 +1442,14 @@
             root.querySelectorAll('.step-panel').forEach((p, i) => p.classList.toggle('active', i === n));
             bar.querySelectorAll('span').forEach((s, i) => s.classList.toggle('active', i === n));
         }
-        document.getElementById('btn-next-0').onclick = () => go(1);
-        document.getElementById('btn-next-1').onclick = () => go(2);
+        document.getElementById('btn-next-0').onclick = () => {
+            saveCheckoutCustomer({ force: true });
+            go(1);
+        };
+        document.getElementById('btn-next-1').onclick = () => {
+            saveCheckoutCustomer({ force: true });
+            go(2);
+        };
         document.getElementById('btn-back-1').onclick = () => go(0);
         document.getElementById('btn-back-2').onclick = () => go(1);
         wirePaymentButtons();
@@ -1397,6 +1458,13 @@
     function wirePaymentButtons() {
         installPaymentInputFormatting();
         installCountryDefault();
+        ['email', 'name', 'address', 'city', 'province', 'phone', 'zip', 'country-name'].forEach(id => {
+            document.querySelectorAll('#' + id).forEach(input => {
+                input.addEventListener('input', scheduleCheckoutCustomerSave);
+                input.addEventListener('change', scheduleCheckoutCustomerSave);
+                input.addEventListener('blur', () => saveCheckoutCustomer());
+            });
+        });
         document.querySelectorAll('.checkout-pay-btn').forEach(btn => {
             btn.onclick = () => submitCheckoutPayment(btn);
         });

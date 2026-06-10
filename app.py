@@ -198,6 +198,24 @@ with app.app_context():
             print(f"[migrate] ERROR adding shoplazza_cart_sessions.{_ccol}: {type(_mig_err).__name__}: {_mig_err}")
 
     try:
+        _checkout_cols = {c['name'] for c in _sa_inspect(db.engine).get_columns('checkout_sessions')}
+    except Exception:
+        _checkout_cols = set()
+    for _scol, _ssql in [
+        ("customer_snapshot_json", "ALTER TABLE checkout_sessions ADD COLUMN customer_snapshot_json TEXT"),
+        ("shoplazza_pending_order_id", "ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_order_id VARCHAR(128)"),
+        ("shoplazza_pending_created_at", "ALTER TABLE checkout_sessions ADD COLUMN shoplazza_pending_created_at DATETIME"),
+    ]:
+        if _scol in _checkout_cols:
+            continue
+        try:
+            with db.engine.begin() as _conn:
+                _conn.execute(_sql_text(_ssql))
+                print(f"[migrate] added checkout_sessions.{_scol}")
+        except Exception as _mig_err:
+            print(f"[migrate] ERROR adding checkout_sessions.{_scol}: {type(_mig_err).__name__}: {_mig_err}")
+
+    try:
         _h5_cols = {c['name'] for c in _sa_inspect(db.engine).get_columns('h5_payment_sessions')}
     except Exception:
         _h5_cols = set()
@@ -987,8 +1005,77 @@ def _checkout_session_response(session: CheckoutSession, branch) -> dict:
         'exit_offer': _exit_offer_config(branch),
         'marketing_pixels': _marketing_pixel_config(branch),
         'cart': cart_summary,
+        'customer': session.customer_snapshot(),
+        'shoplazza_pending_order_id': session.shoplazza_pending_order_id or '',
         'return_url': session.return_url or '',
         'expires_at': session.expires_at.isoformat() if session.expires_at else None,
+    }
+
+
+def _checkout_customer_snapshot(data: dict) -> dict:
+    customer = data.get('customer') if isinstance(data.get('customer'), dict) else {}
+    address = data.get('shipping_address') if isinstance(data.get('shipping_address'), dict) else {}
+    full_name = sanitize_text(str(customer.get('full_name') or customer.get('name') or data.get('name') or ''), 120)
+    names = full_name.split()
+    first_name = sanitize_text(str(customer.get('first_name') or (names[0] if names else '')), 50)
+    last_name = sanitize_text(str(customer.get('last_name') or (' '.join(names[1:]) if len(names) > 1 else '')), 50)
+    email = sanitize_text(str(customer.get('email') or data.get('email') or ''), 100)
+    phone = sanitize_text(str(customer.get('phone') or data.get('phone') or ''), 20)
+    country = sanitize_text(str(address.get('country') or data.get('country') or 'US'), 10) or 'US'
+    snapshot = {
+        'customer': {
+            'first_name': first_name,
+            'last_name': last_name,
+            'full_name': full_name,
+            'email': email,
+            'phone': phone,
+        },
+        'shipping_address': {
+            'address1': sanitize_text(str(address.get('address1') or address.get('address') or data.get('address') or ''), 100),
+            'city': sanitize_text(str(address.get('city') or data.get('city') or ''), 100),
+            'state': sanitize_text(str(address.get('state') or address.get('province') or data.get('province') or ''), 100),
+            'country': country,
+            'zip_code': sanitize_text(str(address.get('zip_code') or address.get('zip') or data.get('zip') or ''), 30),
+        },
+    }
+    return snapshot
+
+
+def _checkout_snapshot_ready_for_pending(snapshot: dict) -> bool:
+    customer = snapshot.get('customer') or {}
+    address = snapshot.get('shipping_address') or {}
+    return bool(
+        customer.get('email')
+        and customer.get('full_name')
+        and address.get('address1')
+        and address.get('city')
+        and address.get('zip_code')
+    )
+
+
+def _payment_order_from_checkout_snapshot(session: CheckoutSession, snapshot: dict) -> dict:
+    customer = snapshot.get('customer') or {}
+    address = snapshot.get('shipping_address') or {}
+    holder = {
+        'first_name': customer.get('first_name') or '',
+        'last_name': customer.get('last_name') or '',
+        'full_name': customer.get('full_name') or '',
+    }
+    return {
+        'merchant_order_id': f'CHK-{session.token[:18]}',
+        'shipping': {
+            'email': customer.get('email') or '',
+            'phone': customer.get('phone') or '',
+            'shipping_name': holder,
+            'shipping_address': address,
+        },
+        'payment_method': {
+            'payment_data': {
+                'card_holder_name': holder,
+                'billing_address': address,
+                'country': address.get('country') or 'US',
+            },
+        },
     }
 
 
@@ -1274,6 +1361,63 @@ def apply_checkout_discount():
     session_row.cart_summary_json = json.dumps(discounted, ensure_ascii=False)
     db.session.commit()
     return jsonify(_checkout_session_response(session_row, branch))
+
+
+@app.route('/api/v1/checkout/session/<token>/customer', methods=['POST'])
+def save_checkout_customer(token):
+    """Save checkout contact/address and create one Shoplazza pending order when ready."""
+    from branches import get_branch_by_id
+    from shoplazza_client import create_pending_order
+
+    session_row = CheckoutSession.query.filter_by(token=(token or '').strip()).first()
+    if not session_row:
+        return jsonify({'error': 'Checkout session not found'}), 404
+    if session_row.status != 'open':
+        return jsonify({'error': f'Checkout session is {session_row.status}'}), 400
+    if session_row.expires_at and session_row.expires_at < datetime.utcnow():
+        session_row.status = 'expired'
+        db.session.commit()
+        return jsonify({'error': 'Checkout session expired'}), 400
+    branch = get_branch_by_id(session_row.branch_id)
+    if not branch or not branch.active or branch.branch_type != 'shoplazza':
+        return jsonify({'error': 'Branch not found'}), 404
+
+    data = request.get_json(silent=True) or {}
+    snapshot = _checkout_customer_snapshot(data)
+    session_row.customer_snapshot_json = json.dumps(snapshot, ensure_ascii=False)
+    pending_ready = _checkout_snapshot_ready_for_pending(snapshot)
+    if not pending_ready:
+        db.session.commit()
+        return jsonify({
+            'ok': True,
+            'pending_ready': False,
+            'shoplazza_pending_order_id': session_row.shoplazza_pending_order_id or '',
+        })
+
+    if not session_row.shoplazza_pending_order_id:
+        try:
+            cart_summary = _cart_summary_with_fee(_refresh_summary_for_branch_rules(branch, session_row.cart_summary()), branch)
+            spz_pending = create_pending_order(
+                branch,
+                cart_summary,
+                _payment_order_from_checkout_snapshot(session_row, snapshot),
+                f'CHK-{session_row.token[:18]}',
+            )
+            session_row.shoplazza_pending_order_id = spz_pending.get('order_id') or ''
+            session_row.shoplazza_pending_created_at = datetime.utcnow()
+        except Exception as exc:
+            db.session.commit()
+            return jsonify({
+                'ok': False,
+                'pending_ready': True,
+                'error': f'Shoplazza pending order failed: {type(exc).__name__}',
+            }), 202
+    db.session.commit()
+    return jsonify({
+        'ok': True,
+        'pending_ready': True,
+        'shoplazza_pending_order_id': session_row.shoplazza_pending_order_id or '',
+    })
 
 
 @app.route('/api/v1/shoplazza/cart-session', methods=['POST'])
@@ -2125,13 +2269,19 @@ def shoplazza_checkout_start(slug):
         headers: {{ 'Content-Type': 'application/json', 'Accept': 'application/json' }},
         body: JSON.stringify({{ branch, items, cart_session_id: cartSession, source: 'shoplazza_cart', return_url: returnUrl }})
       }});
-      const data = await response.json().catch(function () {{ return {{}}; }});
+      const rawText = await response.text().catch(function () {{ return ''; }});
+      let data = {{}};
+      try {{
+        data = rawText ? JSON.parse(rawText) : {{}};
+      }} catch (_) {{
+        data = {{ error: rawText.slice(0, 220) }};
+      }}
       if (!response.ok) {{
         if (attempt < 3 && response.status >= 500) {{
           await sleep(600 * attempt);
           return createCheckoutSession(attempt + 1);
         }}
-        throw new Error(data.error || 'Unable to prepare checkout');
+        throw new Error(data.error || ('Unable to prepare checkout (HTTP ' + response.status + ')'));
       }}
       window.location.replace(data.checkout_url || ('/b/' + branch + '/?session=' + encodeURIComponent(data.session_id || '')));
     }}
@@ -4315,6 +4465,52 @@ def _run_payment(data):
                 db.session.rollback()
         return jsonify({'error': 'Payment gateway not configured'}), 500
 
+    shoplazza_pending_order_id = None
+    if (
+        branch_record
+        and branch_record.branch_type == 'shoplazza'
+        and shoplazza_cart_summary
+        and order_record
+    ):
+        if checkout_session_record and checkout_session_record.shoplazza_pending_order_id:
+            shoplazza_pending_order_id = checkout_session_record.shoplazza_pending_order_id
+            order_record.external_source = 'shoplazza'
+            order_record.external_order_id = shoplazza_pending_order_id
+            db.session.commit()
+        else:
+            try:
+                from shoplazza_client import create_pending_order
+                spz_pending = create_pending_order(
+                    branch_record,
+                    shoplazza_cart_summary,
+                    order,
+                    order_record.merchant_order_id,
+                )
+                shoplazza_pending_order_id = spz_pending.get('order_id') or ''
+                if shoplazza_pending_order_id:
+                    order_record.external_source = 'shoplazza'
+                    order_record.external_order_id = shoplazza_pending_order_id
+                    if checkout_session_record:
+                        checkout_session_record.shoplazza_pending_order_id = shoplazza_pending_order_id
+                        checkout_session_record.shoplazza_pending_created_at = datetime.utcnow()
+                    db.session.commit()
+            except Exception as spz_err:
+                # 不阻断扣款；支付成功后还会回退到旧的一步创建并标记 paid。
+                msg = f"Shoplazza pending order failed: {type(spz_err).__name__}: {spz_err}"
+                print(msg)
+                try:
+                    order_record.shoplazza_writeback_error = msg
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+        if shoplazza_pending_order_id:
+            try:
+                order_record.external_source = 'shoplazza'
+                order_record.external_order_id = shoplazza_pending_order_id
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+
     # 调用 API
     try:
         if simulated_result:
@@ -4346,7 +4542,7 @@ def _run_payment(data):
                     )
                     order_record.result_message = api_result.get('result_message')
 
-                    # 店匠无头收银：扣款成功后创建店匠订单并标记 Paid。
+                    # 店匠无头收银：优先把支付前创建的待支付订单标记 Paid；没有待支付单时回退到旧的一步创建。
                     if (
                         api_result.get('result_code') == 'SUCCEEDED'
                         and branch_record
@@ -4354,15 +4550,27 @@ def _run_payment(data):
                         and shoplazza_cart_summary
                     ):
                         try:
-                            from shoplazza_client import create_paid_order
-                            spz = create_paid_order(
-                                branch_record,
-                                shoplazza_cart_summary,
-                                order,
-                                order_record.merchant_order_id,
-                            )
+                            if order_record.external_order_id:
+                                from shoplazza_client import mark_order_paid
+                                spz = mark_order_paid(
+                                    branch_record,
+                                    order_record.external_order_id,
+                                    shoplazza_cart_summary,
+                                    order,
+                                    order_record.merchant_order_id,
+                                )
+                            else:
+                                from shoplazza_client import create_paid_order
+                                spz = create_paid_order(
+                                    branch_record,
+                                    shoplazza_cart_summary,
+                                    order,
+                                    order_record.merchant_order_id,
+                                )
                             order_record.external_source = 'shoplazza'
                             order_record.external_order_id = spz.get('order_id') or order_record.external_order_id
+                            if (order_record.shoplazza_writeback_error or '').startswith('Shoplazza pending order failed:'):
+                                order_record.shoplazza_writeback_error = None
                         except Exception as spz_err:
                             # 已扣款不能改成失败；记录待人工补单/重试原因。
                             msg = f"Shoplazza writeback failed: {type(spz_err).__name__}: {spz_err}"

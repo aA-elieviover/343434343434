@@ -23,6 +23,7 @@ SHOPLAZZA_API_VERSIONS = {'2020-01', '2020-07', '2025-06'}
 DEFAULT_API_VERSION = '2020-01'
 MANAGEMENT_API_VERSION = '2025-06'
 DISCOUNT_SOURCE_MODES = {'local', 'shoplazza', 'shoplazza_first'}
+SHOPLAZZA_FALLBACK_IMAGE_URL = 'https://via.placeholder.com/800x800.png?text=Product'
 
 
 def normalize_store_host(raw: str) -> str:
@@ -112,6 +113,10 @@ def _valid_logo_url(url: str) -> str:
     if not value.startswith(('http://', 'https://')):
         return ''
     return value[:1000]
+
+
+def _public_image_url(url: str) -> str:
+    return _valid_logo_url(url)
 
 
 def _storefront_logo(branch) -> str:
@@ -2412,42 +2417,65 @@ def _api_request_first_success(branch, method: str, path: str, payloads: list[di
     raise ValueError('Shoplazza API rejected all payload formats: ' + ' | '.join(errors[-3:]))
 
 
-def _shoplazza_order_line_items(cart_summary: dict, include_prices: bool = True, include_compat_fields: bool = True) -> list[dict]:
+def _shoplazza_order_line_items(cart_summary: dict, include_prices: bool = True, include_compat_fields: bool = True, branch=None) -> list[dict]:
     line_items = []
     shipping_label = cart_summary.get('shipping_label') or 'Standard Shipping'
     for item in (cart_summary.get('items') or []):
         qty = max(1, int(item.get('qty') or item.get('quantity') or 1))
+        product_id = str(item.get('product_id') or '').strip()
+        variant_id = str(item.get('variant_id') or '').strip()
+        title = _clean_product_title(item.get('name') or item.get('title') or item.get('product_title'))
+        image = (
+            _public_image_url(item.get('image') or item.get('image_url') or item.get('product_image') or '')
+            or _public_image_url(getattr(branch, 'branch_logo_url', '') if branch else '')
+            or _public_image_url(getattr(branch, 'shoplazza_store_logo', '') if branch else '')
+            or SHOPLAZZA_FALLBACK_IMAGE_URL
+        )
+        product_url = str(item.get('product_url') or item.get('url') or '').strip()
+        if not product_url and branch:
+            host = normalize_store_host(getattr(branch, 'shoplazza_store_host', '') or '')
+            handle = str(item.get('product_handle') or item.get('handle') or '').strip()
+            if validate_store_host(host):
+                product_url = f'https://{host}/products/{quote(handle or product_id or variant_id or "item", safe="")}'
+        if not product_url and branch:
+            host = normalize_store_host(getattr(branch, 'shoplazza_store_host', '') or '')
+            if validate_store_host(host):
+                product_url = f'https://{host}/'
         line_item = {
-            'variant_id': item['variant_id'],
-            'product_id': item['product_id'],
+            'variant_id': variant_id,
+            'product_id': product_id,
             'quantity': qty,
             'requires_shipping': True,
             'taxable': False,
             'shipping_line_title': shipping_label,
+            'title': title,
         }
-        if item.get('name'):
-            line_item['title'] = item.get('name')
-            if include_compat_fields:
-                line_item['name'] = item.get('name')
-                line_item['product_title'] = item.get('name')
+        if include_compat_fields:
+            line_item['name'] = title
+            line_item['product_title'] = title
+            line_item['image'] = image
+            line_item['product_url'] = product_url
         if include_compat_fields and item.get('variant'):
             line_item['variant_title'] = item.get('variant')
         if include_compat_fields and item.get('sku'):
             line_item['sku'] = item.get('sku')
-        if include_compat_fields and item.get('image'):
-            line_item['image'] = item.get('image')
         if include_prices:
             line_cents = max(0, int(item.get('line_cents') or 0))
             unit_cents = max(0, int(item.get('price_cents') or 0))
+            compare_at_cents = max(0, int(item.get('compare_at_price_cents') or item.get('compare_at_cents') or item.get('original_price_cents') or unit_cents or 0))
             if line_cents > 0:
                 unit_cents = int(round(line_cents / qty))
-            if unit_cents > 0:
-                # Some Shoplazza versions cannot calculate catalog price for
-                # external checkout orders; use the already verified checkout price.
-                line_item['price'] = _money(unit_cents)
-                if include_compat_fields:
-                    line_item['line_price'] = _money(line_cents or unit_cents * qty)
-                    line_item['total'] = _money(line_cents or unit_cents * qty)
+            if line_cents <= 0 and unit_cents > 0:
+                line_cents = unit_cents * qty
+            if compare_at_cents <= 0:
+                compare_at_cents = unit_cents
+            # Some Shoplazza versions cannot calculate catalog price for
+            # external checkout orders; always send numeric strings.
+            line_item['price'] = _money(unit_cents)
+            if include_compat_fields:
+                line_item['line_price'] = _money(line_cents or unit_cents * qty)
+                line_item['total'] = _money(line_cents or unit_cents * qty)
+                line_item['compare_at_price'] = _money(max(compare_at_cents, unit_cents))
         line_items.append(line_item)
     return line_items
 
@@ -2625,12 +2653,7 @@ def _shoplazza_payment_line_for_channel(channel: dict, local_order_id: str, tota
     return line
 
 
-def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_order_id: str) -> dict:
-    """支付成功后推送已支付订单到店匠。
-
-    店匠 `POST /orders` 要求调用方提供 shipping/tax/discount/customer 等字段。
-    外部收银已经完成支付，所以订单商品使用我们结账时确认过的最终成交价。
-    """
+def _shoplazza_order_payload(branch, cart_summary: dict, payment_order: dict, local_order_id: str, paid: bool = False) -> tuple[dict, dict, dict, dict]:
     if not branch_api_ready(branch):
         raise ValueError('Shoplazza API is not configured for this branch')
     address = _address_from_payment_order(payment_order)
@@ -2639,7 +2662,7 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
     shipping_address_payload = _shoplazza_address_payload(address)
     billing_address_payload = _shoplazza_address_payload(billing_address, same_as_receiver=billing_address == address)
     customer_payload = _shoplazza_customer_payload(customer)
-    line_items = _shoplazza_order_line_items(cart_summary, include_prices=True, include_compat_fields=False)
+    line_items = _shoplazza_order_line_items(cart_summary, include_prices=True, include_compat_fields=True, branch=branch)
     if not line_items:
         raise ValueError('No Shoplazza line items to create order')
 
@@ -2648,7 +2671,8 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
     shipping_line = _shoplazza_shipping_line(cart_summary, branch, include_compat_fields=False)
     configured_channel = _configured_payment_channel(branch)
     primary_payment_line = _shoplazza_payment_line_for_channel(configured_channel, local_order_id, cart_summary.get('total_cents') or 0, currency)
-    note = f'Paid via external checkout {local_order_id}' + (
+    note_prefix = 'Paid via external checkout' if paid else 'Pending external checkout'
+    note = f'{note_prefix} {local_order_id}' + (
         f" (discount {cart_summary.get('discount_code')})" if cart_summary.get('discount_code') else ''
     )
     order_payload = {
@@ -2669,12 +2693,6 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
         'payment_name': primary_payment_line['payment_name'],
         'payment_channel': primary_payment_line['payment_channel'],
         'payment_method': primary_payment_line['payment_method'],
-        'transaction_list': [{
-            'amount': _money(cart_summary.get('total_cents') or 0),
-            'gateways': primary_payment_line['name'],
-            'processed_at': datetime.utcnow().isoformat(timespec='seconds') + 'Z',
-            'status': 'success',
-        }],
         'transactions': {'id': local_order_id},
         'price_info': {
             'current_extra_total_discounts': _money(discount_total_cents),
@@ -2688,29 +2706,69 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
         'order_note': note[:50],
         'note': note[:50],
         'processed_at': datetime.utcnow().isoformat(timespec='seconds') + 'Z',
-        'tags': 'external-checkout,paid',
+        'tags': 'external-checkout,paid' if paid else 'external-checkout,pending-payment',
         'send_receipt': False,
         'send_fulfillment_receipt': False,
         'inventory_behaviour': 'decrement_obeying_policy',
     }
+    if paid:
+        order_payload['transaction_list'] = [{
+            'amount': _money(cart_summary.get('total_cents') or 0),
+            'gateways': primary_payment_line['name'],
+            'processed_at': datetime.utcnow().isoformat(timespec='seconds') + 'Z',
+            'status': 'success',
+        }]
+    else:
+        order_payload['financial_status'] = 'pending'
+        order_payload['payment_status'] = 'pending'
+    return order_payload, configured_channel, primary_payment_line, billing_address_payload or shipping_address_payload
+
+
+def create_pending_order(branch, cart_summary: dict, payment_order: dict, local_order_id: str) -> dict:
+    """发起外部支付前，先在店匠创建一个待支付订单。"""
+    order_payload, configured_channel, _, _ = _shoplazza_order_payload(
+        branch,
+        cart_summary,
+        payment_order,
+        local_order_id,
+        paid=False,
+    )
     try:
         created = _api_request(branch, 'POST', '/orders', json={'order': order_payload})
         create_payload_used = {'order': order_payload}
     except ValueError as exc:
         snapshot = getattr(branch, 'shoplazza_payment_channels_snapshot', '') or ''
         raise ValueError(
-            'Shoplazza create order failed with configured payment channel '
+            'Shoplazza create pending order failed with configured payment channel '
             f"{configured_channel}: {exc}"
             + (f' | /payment/channels snapshot: {snapshot[:900]}' if snapshot else '')
         ) from exc
     order_id = _extract_order_id(created)
     if not order_id:
-        raise ValueError('Shoplazza order was created but no order id was returned')
+        raise ValueError('Shoplazza pending order was created but no order id was returned')
+    return {
+        'order_id': order_id,
+        'raw': created,
+        'create_payload': create_payload_used,
+    }
 
+
+def mark_order_paid(branch, shoplazza_order_id: str, cart_summary: dict, payment_order: dict, local_order_id: str) -> dict:
+    """把已创建的店匠待支付订单标记为支付成功。"""
+    if not shoplazza_order_id:
+        raise ValueError('Shoplazza order id is required to mark paid')
+    _, configured_channel, primary_payment_line, billing_address_payload = _shoplazza_order_payload(
+        branch,
+        cart_summary,
+        payment_order,
+        local_order_id,
+        paid=True,
+    )
+    currency = cart_summary.get('currency') or 'USD'
     success_payment_line = dict(primary_payment_line)
     success_payment_line['gateway'] = 'Credit Card'
     payment_success_payload = {
-        'billing_address': billing_address_payload or shipping_address_payload,
+        'billing_address': billing_address_payload,
         'gateway': 'Credit Card',
         'name': success_payment_line['name'],
         'channel': success_payment_line['channel'],
@@ -2726,11 +2784,8 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
         'payment_line': success_payment_line,
         'payment_lines': [success_payment_line],
     }
-    payment_success_line_payload = dict(success_payment_line)
-    payment_success_line_payload['billing_address'] = billing_address_payload or shipping_address_payload
-    payment_success_line_payload['gateway'] = 'Credit Card'
     try:
-        _api_request(branch, 'POST', f'/orders/{order_id}/payment/success', json=payment_success_payload)
+        _api_request(branch, 'POST', f'/orders/{shoplazza_order_id}/payment/success', json=payment_success_payload)
         payment_payload_used = payment_success_payload
     except ValueError as exc:
         snapshot = getattr(branch, 'shoplazza_payment_channels_snapshot', '') or ''
@@ -2740,10 +2795,39 @@ def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_ord
             + (f' | /payment/channels snapshot: {snapshot[:900]}' if snapshot else '')
         ) from exc
     return {
+        'order_id': shoplazza_order_id,
+        'payment_payload': payment_payload_used,
+    }
+
+
+def create_paid_order(branch, cart_summary: dict, payment_order: dict, local_order_id: str) -> dict:
+    """兼容旧调用：创建店匠订单后立即标记 Paid。"""
+    order_payload, configured_channel, _, _ = _shoplazza_order_payload(
+        branch,
+        cart_summary,
+        payment_order,
+        local_order_id,
+        paid=True,
+    )
+    try:
+        created = _api_request(branch, 'POST', '/orders', json={'order': order_payload})
+        create_payload_used = {'order': order_payload}
+    except ValueError as exc:
+        snapshot = getattr(branch, 'shoplazza_payment_channels_snapshot', '') or ''
+        raise ValueError(
+            'Shoplazza create order failed with configured payment channel '
+            f"{configured_channel}: {exc}"
+            + (f' | /payment/channels snapshot: {snapshot[:900]}' if snapshot else '')
+        ) from exc
+    order_id = _extract_order_id(created)
+    if not order_id:
+        raise ValueError('Shoplazza order was created but no order id was returned')
+    paid = mark_order_paid(branch, order_id, cart_summary, payment_order, local_order_id)
+    return {
         'order_id': order_id,
         'raw': created,
         'create_payload': create_payload_used,
-        'payment_payload': payment_payload_used,
+        'payment_payload': paid.get('payment_payload'),
     }
 
 

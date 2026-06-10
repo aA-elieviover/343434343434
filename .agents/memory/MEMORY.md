@@ -1,0 +1,2 @@
+- [Shoplazza redirect checkout](shoplazza-redirect-checkout.md) — 店匠 method ② URL amount is client-controlled/untrusted; real fix needs 店匠 order-read token.
+- [H5 direct-charge & 3DS notify](h5-direct-charge.md) — direct charge reuses _run_payment; 3DS success arrives via reconcile, which must mark H5 session paid + notify via shared idempotent helper.

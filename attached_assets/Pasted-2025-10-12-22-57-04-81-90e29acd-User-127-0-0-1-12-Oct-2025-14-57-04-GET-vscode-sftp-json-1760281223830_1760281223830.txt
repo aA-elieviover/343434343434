@@ -1,0 +1,156 @@
+2025-10-12 22:57:04.81
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:04] "GET /.vscode/sftp.json HTTP/1.1" 404 -
+2025-10-12 22:57:05.03
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:05] "GET /.env HTTP/1.1" 404 -
+2025-10-12 22:57:05.25
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:05] "GET /.git/config HTTP/1.1" 404 -
+2025-10-12 22:57:05.99
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:05] "GET / HTTP/1.1" 200 -
+2025-10-12 22:57:06.20
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:06] "GET /script.js HTTP/1.1" 304 -
+2025-10-12 22:57:06.39
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:06] "GET /@vite/env HTTP/1.1" 404 -
+2025-10-12 22:57:06.61
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:06] "GET /actutor/env HTTP/1.1" 404 -
+2025-10-12 22:57:06.64
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:06] "GET / HTTP/1.1" 304 -
+2025-10-12 22:57:06.83
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:06] "GET /.vscode/sftp.json HTTP/1.1" 404 -
+2025-10-12 22:57:07.39
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:07] "GET /.env HTTP/1.1" 404 -
+2025-10-12 22:57:07.94
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:07] "GET /.git/config HTTP/1.1" 404 -
+2025-10-12 22:57:23.49
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET / HTTP/1.1" 200 -
+2025-10-12 22:57:23.88
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /static/image/kkawcaawfgg.png HTTP/1.1" 200 -
+2025-10-12 22:57:23.88
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /static/picture/step.png HTTP/1.1" 200 -
+2025-10-12 22:57:23.89
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /static/css/stylesheet101.css HTTP/1.1" 200 -
+2025-10-12 22:57:23.89
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /static/picture/safe-icon2.png HTTP/1.1" 200 -
+2025-10-12 22:57:23.90
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /static/picture/v-m-j8.png HTTP/1.1" 200 -
+2025-10-12 22:57:23.92
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:23] "GET /script.js HTTP/1.1" 200 -
+2025-10-12 22:57:24.81
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:24] "GET /static/image/pay_back.jpg HTTP/1.1" 200 -
+2025-10-12 22:57:25.90
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:25] "GET /favicon.svg HTTP/1.1" 200 -
+2025-10-12 22:57:31.67
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:31] "GET / HTTP/1.1" 304 -
+2025-10-12 22:57:41.02
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET / HTTP/1.1" 200 -
+2025-10-12 22:57:41.61
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/css/stylesheet101.css HTTP/1.1" 304 -
+2025-10-12 22:57:41.61
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/picture/step.png HTTP/1.1" 304 -
+2025-10-12 22:57:41.62
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/picture/safe-icon2.png HTTP/1.1" 304 -
+2025-10-12 22:57:41.62
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/picture/v-m-j8.png HTTP/1.1" 304 -
+2025-10-12 22:57:41.62
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/image/kkawcaawfgg.png HTTP/1.1" 304 -
+2025-10-12 22:57:41.63
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /script.js HTTP/1.1" 304 -
+2025-10-12 22:57:41.96
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:41] "GET /static/image/pay_back.jpg HTTP/1.1" 304 -
+2025-10-12 22:57:43.18
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:43] "GET /favicon.svg HTTP/1.1" 304 -
+2025-10-12 22:57:44.71
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:44] "GET / HTTP/1.1" 200 -
+2025-10-12 22:57:45.17
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /script.js HTTP/1.1" 304 -
+2025-10-12 22:57:45.17
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/picture/step.png HTTP/1.1" 200 -
+2025-10-12 22:57:45.18
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/css/stylesheet101.css HTTP/1.1" 200 -
+2025-10-12 22:57:45.50
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/picture/v-m-j8.png HTTP/1.1" 200 -
+2025-10-12 22:57:45.69
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/picture/safe-icon2.png HTTP/1.1" 200 -
+2025-10-12 22:57:45.69
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/image/kkawcaawfgg.png HTTP/1.1" 200 -
+2025-10-12 22:57:45.69
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:57:45] "GET /static/image/pay_back.jpg HTTP/1.1" 200 -
+2025-10-12 22:58:12.38
+90e29acd
+User
+127.0.0.1 - - [12/Oct/2025 14:58:12] "POST /api/v1/payment HTTP/1.1" 500 -

@@ -506,18 +506,28 @@ def round2(audit: Audit, client):
             }
         }
 
-    def fake_create_paid_order(branch, cart_summary, payment_order, local_order_id):
+    def fake_create_pending_order(branch, cart_summary, payment_order, local_order_id):
         writeback_call.update({
             'branch_slug': branch.slug,
             'items': cart_summary.get('items') or [],
             'total_cents': cart_summary.get('total_cents'),
             'local_order_id': local_order_id,
+            'created_pending': True,
         })
         return {'order_id': 'SHOPLAZZA-AUDIT-ORDER'}
 
+    def fake_mark_order_paid(branch, shoplazza_order_id, cart_summary, payment_order, local_order_id):
+        writeback_call.update({
+            'marked_paid': True,
+            'marked_order_id': shoplazza_order_id,
+            'paid_local_order_id': local_order_id,
+        })
+        return {'order_id': shoplazza_order_id}
+
     with patch('app.get_provider_credentials', return_value={'merchant_id': 'audit-merchant', 'private_key': 'audit-private'}), \
             patch('app.call_diandianpay_api', side_effect=fake_success_gateway), \
-            patch('shoplazza_client.create_paid_order', side_effect=fake_create_paid_order):
+            patch('shoplazza_client.create_pending_order', side_effect=fake_create_pending_order), \
+            patch('shoplazza_client.mark_order_paid', side_effect=fake_mark_order_paid):
         r = client.post('/api/v1/payment', json=paid_payload)
     with app.app_context():
         saved = PaymentOrder.query.filter_by(merchant_order_id=paid_payload['order']['merchant_order_id']).first()
@@ -532,11 +542,84 @@ def round2(audit: Audit, client):
             and checkout_row.status == 'paid'
             and writeback_call.get('branch_slug') == BRANCH
             and writeback_call.get('items')
+            and writeback_call.get('created_pending') is True
+            and writeback_call.get('marked_paid') is True
         ):
-            audit.ok('successful Shoplazza payment writes back paid order')
+            audit.ok('successful Shoplazza payment creates pending order then marks paid')
         else:
-            audit.bug(2, 'successful Shoplazza payment did not write back paid order', f'status={r.status_code} saved={saved.to_dict() if saved else None} checkout={checkout_row.status if checkout_row else None} call={writeback_call}')
+            audit.bug(2, 'successful Shoplazza payment did not create pending then mark paid', f'status={r.status_code} saved={saved.to_dict() if saved else None} checkout={checkout_row.status if checkout_row else None} call={writeback_call}')
     cleanup({'cart': paid_cart, 'checkout': paid_checkout})
+
+    r = client.post('/api/v1/shoplazza/cart-session', json={
+        'branch': BRANCH,
+        'items': [{'product_id': 'p-native-pending', 'variant_id': 'v-native-pending', 'qty': 1}],
+        'mode': 'replace',
+    })
+    native_cart = (r.get_json() or {}).get('cart_session_id')
+    r = client.post('/api/v1/checkout/session', json={
+        'branch': BRANCH,
+        'cart_session_id': native_cart,
+        'items': [{'product_id': 'p-native-pending', 'variant_id': 'v-native-pending', 'qty': 1}],
+    })
+    native_checkout = (r.get_json() or {}).get('session_id')
+    native_pending_call = {}
+
+    def fake_native_pending(branch, cart_summary, payment_order, local_order_id):
+        native_pending_call.update({
+            'branch_slug': branch.slug,
+            'email': (payment_order.get('shipping') or {}).get('email'),
+            'address1': ((payment_order.get('shipping') or {}).get('shipping_address') or {}).get('address1'),
+            'local_order_id': local_order_id,
+        })
+        return {'order_id': 'SHOPLAZZA-NATIVE-PENDING'}
+
+    with patch('shoplazza_client.create_pending_order', side_effect=fake_native_pending):
+        r = client.post(f'/api/v1/checkout/session/{native_checkout}/customer', json={
+            'customer': {'full_name': 'Native Pending', 'email': 'native@example.com', 'phone': '+15550000001'},
+            'shipping_address': {'address1': '9 Native St', 'city': 'NY', 'state': 'NY', 'country': 'US', 'zip_code': '10002'},
+        })
+    with app.app_context():
+        checkout_row = CheckoutSession.query.filter_by(token=native_checkout).first()
+        if (
+            r.status_code == 200
+            and checkout_row
+            and checkout_row.shoplazza_pending_order_id == 'SHOPLAZZA-NATIVE-PENDING'
+            and native_pending_call.get('email') == 'native@example.com'
+            and native_pending_call.get('address1') == '9 Native St'
+        ):
+            audit.ok('Shoplazza checkout customer save creates native-like pending order')
+        else:
+            audit.bug(2, 'Shoplazza checkout customer save did not create pending order', f'status={r.status_code} body={r.get_json()} row={checkout_row.shoplazza_pending_order_id if checkout_row else None} call={native_pending_call}')
+
+    native_pay_payload = json.loads(json.dumps(pay_payload))
+    native_pay_payload['checkout_session_id'] = native_checkout
+    native_pay_payload['order']['merchant_order_id'] = f'AUDIT-NATIVE-PAY-{int(__import__("time").time() * 1000)}'
+    native_pay_payload['order']['shipping']['email'] = 'native@example.com'
+    native_pay_payload['order']['shipping']['shipping_address']['address1'] = '9 Native St'
+    native_mark_call = {}
+
+    def fake_native_mark_paid(branch, shoplazza_order_id, cart_summary, payment_order, local_order_id):
+        native_mark_call.update({'order_id': shoplazza_order_id, 'local_order_id': local_order_id})
+        return {'order_id': shoplazza_order_id}
+
+    with patch('app.get_provider_credentials', return_value={'merchant_id': 'audit-merchant', 'private_key': 'audit-private'}), \
+            patch('app.call_diandianpay_api', side_effect=fake_success_gateway), \
+            patch('shoplazza_client.create_pending_order', side_effect=AssertionError('payment must reuse pre-created pending order')), \
+            patch('shoplazza_client.mark_order_paid', side_effect=fake_native_mark_paid):
+        r = client.post('/api/v1/payment', json=native_pay_payload)
+    with app.app_context():
+        saved = PaymentOrder.query.filter_by(merchant_order_id=native_pay_payload['order']['merchant_order_id']).first()
+        if (
+            r.status_code == 200
+            and saved
+            and saved.result_code == 'SUCCEEDED'
+            and saved.external_order_id == 'SHOPLAZZA-NATIVE-PENDING'
+            and native_mark_call.get('order_id') == 'SHOPLAZZA-NATIVE-PENDING'
+        ):
+            audit.ok('Shoplazza payment reuses native-like pending order')
+        else:
+            audit.bug(2, 'Shoplazza payment did not reuse pre-created pending order', f'status={r.status_code} saved={saved.to_dict() if saved else None} mark={native_mark_call}')
+    cleanup({'cart': native_cart, 'checkout': native_checkout})
 
     r = client.post('/api/v1/shoplazza/cart-session', json={
         'branch': BRANCH,
@@ -556,18 +639,27 @@ def round2(audit: Audit, client):
     test_card_payload['order']['payment_method']['payment_data']['card_number'] = '4242424242424242'
     test_card_writeback = {}
 
-    def fake_test_card_writeback(branch, cart_summary, payment_order, local_order_id):
+    def fake_test_card_pending(branch, cart_summary, payment_order, local_order_id):
         test_card_writeback.update({
             'branch_slug': branch.slug,
             'items': cart_summary.get('items') or [],
             'local_order_id': local_order_id,
+            'created_pending': True,
         })
         return {'order_id': 'SHOPLAZZA-TEST-CARD-ORDER'}
+
+    def fake_test_card_mark_paid(branch, shoplazza_order_id, cart_summary, payment_order, local_order_id):
+        test_card_writeback.update({
+            'marked_paid': True,
+            'marked_order_id': shoplazza_order_id,
+        })
+        return {'order_id': shoplazza_order_id}
 
     with patch.dict('os.environ', {'ZF_ENABLE_TEST_SUCCESS_CARD': 'true'}, clear=False), \
             patch('app.get_provider_credentials', return_value={'merchant_id': '', 'private_key': ''}), \
             patch('app.call_diandianpay_api', side_effect=AssertionError('real gateway should not be called for test card')), \
-            patch('shoplazza_client.create_paid_order', side_effect=fake_test_card_writeback):
+            patch('shoplazza_client.create_pending_order', side_effect=fake_test_card_pending), \
+            patch('shoplazza_client.mark_order_paid', side_effect=fake_test_card_mark_paid):
         r = client.post('/api/v1/payment', json=test_card_payload)
     with app.app_context():
         saved = PaymentOrder.query.filter_by(merchant_order_id=test_card_payload['order']['merchant_order_id']).first()
@@ -583,8 +675,10 @@ def round2(audit: Audit, client):
             and checkout_row.status == 'paid'
             and test_card_writeback.get('branch_slug') == BRANCH
             and test_card_writeback.get('items')
+            and test_card_writeback.get('created_pending') is True
+            and test_card_writeback.get('marked_paid') is True
         ):
-            audit.ok('env-gated test success card exercises Shoplazza writeback without real gateway')
+            audit.ok('env-gated test success card creates pending then marks paid without real gateway')
         else:
             audit.bug(2, 'test success card did not complete normal paid flow', f'status={r.status_code} saved={saved.to_dict() if saved else None} checkout={checkout_row.status if checkout_row else None} raw={raw} call={test_card_writeback}')
     cleanup({'cart': test_card_cart, 'checkout': test_card_checkout})
@@ -607,7 +701,8 @@ def round2(audit: Audit, client):
 
     with patch('app.get_provider_credentials', return_value={'merchant_id': 'audit-merchant', 'private_key': 'audit-private'}), \
             patch('app.call_diandianpay_api', side_effect=fake_success_gateway), \
-            patch('shoplazza_client.create_paid_order', side_effect=ValueError('Shoplazza API returned HTTP 422: payment_line invalid')):
+            patch('shoplazza_client.create_pending_order', return_value={'order_id': 'SHOPLAZZA-WRITEBACK-FAIL'}), \
+            patch('shoplazza_client.mark_order_paid', side_effect=ValueError('Shoplazza API returned HTTP 422: payment_line invalid')):
         r = client.post('/api/v1/payment', json=fail_payload)
     with app.app_context():
         saved = PaymentOrder.query.filter_by(merchant_order_id=fail_payload['order']['merchant_order_id']).first()
@@ -623,6 +718,50 @@ def round2(audit: Audit, client):
             audit.bug(2, 'Shoplazza writeback error polluted gateway diagnostics', f'status={r.status_code} saved={saved.to_dict() if saved else None}')
     cleanup({'cart': fail_cart, 'checkout': fail_checkout})
 
+    r = client.post('/api/v1/shoplazza/cart-session', json={
+        'branch': BRANCH,
+        'items': [{'product_id': 'p-pending-fail', 'variant_id': 'v-pending-fail', 'qty': 1}],
+        'mode': 'replace',
+    })
+    pending_fail_cart = (r.get_json() or {}).get('cart_session_id')
+    r = client.post('/api/v1/checkout/session', json={
+        'branch': BRANCH,
+        'cart_session_id': pending_fail_cart,
+        'items': [{'product_id': 'p-pending-fail', 'variant_id': 'v-pending-fail', 'qty': 1}],
+    })
+    pending_fail_checkout = (r.get_json() or {}).get('session_id')
+    pending_fail_payload = json.loads(json.dumps(pay_payload))
+    pending_fail_payload['checkout_session_id'] = pending_fail_checkout
+    pending_fail_payload['order']['merchant_order_id'] = f'AUDIT-PENDING-FAIL-{int(__import__("time").time() * 1000)}'
+    pending_fail_call = {}
+
+    def fake_failed_gateway(payload, merchant_id, private_key):
+        return {'error': {'code': 'DO_NOT_HONOR', 'message': 'Issuer declined'}}
+
+    def fake_pending_before_failed_payment(branch, cart_summary, payment_order, local_order_id):
+        pending_fail_call['created_pending'] = True
+        return {'order_id': 'SHOPLAZZA-PENDING-FAILED-PAYMENT'}
+
+    with patch('app.get_provider_credentials', return_value={'merchant_id': 'audit-merchant', 'private_key': 'audit-private'}), \
+            patch('app.call_diandianpay_api', side_effect=fake_failed_gateway), \
+            patch('shoplazza_client.create_pending_order', side_effect=fake_pending_before_failed_payment), \
+            patch('shoplazza_client.mark_order_paid', side_effect=AssertionError('failed payment must not be marked paid')):
+        r = client.post('/api/v1/payment', json=pending_fail_payload)
+    with app.app_context():
+        saved = PaymentOrder.query.filter_by(merchant_order_id=pending_fail_payload['order']['merchant_order_id']).first()
+        if (
+            r.status_code == 500
+            and saved
+            and saved.status == 'FAILED'
+            and saved.external_source == 'shoplazza'
+            and saved.external_order_id == 'SHOPLAZZA-PENDING-FAILED-PAYMENT'
+            and pending_fail_call.get('created_pending') is True
+        ):
+            audit.ok('failed Shoplazza payment leaves pre-created order pending')
+        else:
+            audit.bug(2, 'failed Shoplazza payment did not preserve pending order', f'status={r.status_code} saved={saved.to_dict() if saved else None} call={pending_fail_call}')
+    cleanup({'cart': pending_fail_cart, 'checkout': pending_fail_checkout})
+
     # Direct payload audit: mark-paid call must include payment_line gateway and transaction reference.
     api_calls = []
 
@@ -637,6 +776,7 @@ def round2(audit: Audit, client):
         branch.shoplazza_payment_channel_name = '手动标记支付'
         branch.shoplazza_payment_channel = 'markpay'
         branch.shoplazza_payment_method = 'markpay'
+        branch.shoplazza_store_host = branch.shoplazza_store_host or 'audit.myshoplaza.com'
         db.session.commit()
         summary = {
             'items': [{'product_id': 'p1', 'variant_id': 'v1', 'qty': 1, 'price_cents': 2500, 'line_cents': 2500, 'name': 'Audit Product', 'variant': 'Blue'}],
@@ -661,6 +801,16 @@ def round2(audit: Audit, client):
         audit.ok('Shoplazza create order uses verified line prices without duplicate store discount')
     else:
         audit.bug(2, 'Shoplazza create order price payload unsafe', f'payload={create_payload}')
+    if (
+        create_line.get('product_title') == 'Audit Product'
+        and create_line.get('product_url')
+        and create_line.get('image')
+        and create_line.get('total') == '25.00'
+        and create_line.get('compare_at_price') == '25.00'
+    ):
+        audit.ok('Shoplazza create order includes required product compatibility fields')
+    else:
+        audit.bug(2, 'Shoplazza create order missing product compatibility fields', f'line={create_line} payload={create_payload}')
     customer = create_order_body.get('customer') or {}
     shipping_address = create_order_body.get('shipping_address') or {}
     billing_address = create_order_body.get('billing_address') or {}
