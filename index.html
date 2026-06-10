@@ -1,0 +1,123 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>Quick Checkout</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link href="/static/css/stylesheet101.css" rel="stylesheet" media="screen">
+</head>
+
+<body class="firstpay">
+  <div class="maindiv">
+    
+    <!-- Header -->
+    <div class="header">
+      <div class="stepdiv">
+        <img src="/static/picture/step.png" alt="Step Image">
+      </div>
+    </div>
+
+    <!-- Payment Form -->
+    <form id="payment-form" action="pay_second.php" method="POST" enctype="multipart/form-data">
+      <div class="paydiv">
+
+        <!-- Payment Image -->
+        <div class="payimage">
+          <img width="85%" height="auto" src="/static/picture/v-m-j8.png" alt="Payment Image">
+        </div>
+
+        <!-- Amount Section -->
+        <div class="amounttext">Amount:</div>
+        
+        <!-- Preferred Currency Dropdown -->
+        <div class="inputcurr">
+          <div class="label">Preferred Currency:</div>
+          <select name="order.payment_amount.currency" id="input-currency" class="form-control">
+            <option value="USD" selected="selected">USD</option>
+            <option value="CAD">CAD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+          </select>
+        </div>
+
+        <!-- Amount Input -->
+        <div class="inputform">
+          <input type="text" name="order.payment_amount.value" id="amount" placeholder="Amount" required pattern="[0-9]+(\.[0-9][0-9]?)?">
+        </div>
+
+        <!-- Continue Button -->
+        <div class="inputsubmits">
+          <button type="button" id="payment-btn" class="submitclass">Continue to Payment</button>
+        </div>
+
+        <!-- Hidden Payment Form Fields (Initially Hidden) -->
+        <div id="payment-fields" style="display:none;">
+          <div class="inputform">
+            <label for="card_number">Card Number:</label>
+            <input type="text" name="order.payment_method.payment_data.card_number" id="card_number" placeholder="Enter card number" required>
+          </div>
+
+          <div class="inputform">
+            <label for="expiry_date">Expiration Date:</label>
+            <input type="text" id="expiry_date" placeholder="MM/YY" inputmode="numeric" autocomplete="cc-exp" maxlength="7" required>
+            <input type="hidden" name="order.payment_method.payment_data.expiry_month" id="expiry_month">
+            <input type="hidden" name="order.payment_method.payment_data.expiry_year" id="expiry_year">
+          </div>
+
+          <div class="inputform">
+            <label for="cvv">CVV:</label>
+            <input type="text" name="order.payment_method.payment_data.cvv" id="cvv" placeholder="Enter CVV" required>
+          </div>
+
+          <div class="inputform">
+            <label for="shipping_name">Shipping Name:</label>
+            <input type="text" name="order.shipping.shipping_name.full_name" id="shipping_name" placeholder="Full Name" required>
+          </div>
+
+          <div class="inputform">
+            <label for="shipping_address">Shipping Address:</label>
+            <input type="text" name="order.shipping.shipping_address.address1" id="shipping_address" placeholder="Address" required>
+          </div>
+
+          <div class="inputform">
+            <label for="email">Email:</label>
+            <input type="email" name="order.shipping.email" id="email" placeholder="Email" required>
+          </div>
+
+          <div class="inputform">
+            <label for="phone">Phone:</label>
+            <input type="text" name="order.shipping.phone" id="phone" placeholder="Phone number" required>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="inputsubmits">
+            <button type="submit" class="submitclass">Submit Payment</button>
+          </div>
+        </div>
+        
+      </div>
+    </form>
+
+    <!-- Footer -->
+    <div class="footer">
+      <div class="lockdiv">
+        <img src="/static/picture/safe-icon2.png" alt="Secure Icon"> Secure credit card payment
+      </div>
+      <div class="footerlogo">
+        <img src="/static/image/kkawcaawfgg.png" class="footer-img" alt="Image">
+      </div>
+    </div>
+
+    <!-- Copyright Section -->
+    <div class="paycopy" style="margin-top: -20px;">
+      <p>©2020-2025 peptideera.com All Rights Reserved.</p>
+    </div>
+
+  </div>
+
+  <!-- JavaScript -->
+  <script src="/script.js?v=20260527d"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+modules = ["web", "nodejs-20", "python-3.11", "python3", "postgresql-16"]
+[agent]
+expertMode = true
+stack = "FLASK_VANILLA_JS"
+
+[nix]
+channel = "stable-25_05"
+packages = ["cargo", "gmp", "libiconv", "libxcrypt", "openssl", "pkg-config", "postgresql", "rustc"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = ".pythonlibs/bin/gunicorn --bind 0.0.0.0:5000 --reuse-port --reload app:app"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[deployment]
+deploymentTarget = "autoscale"
+run = [".pythonlibs/bin/gunicorn", "--bind=0.0.0.0:5000", "--reuse-port", "main:app"]
+
+[userenv]
+
+[userenv.shared]
+SECRET_KEY = "295d038bb505eb429874e416692be41ece78a24cf98f3506ca96d221cad25f55"
+MAINTENANCE_TOKEN = "a51d36a49be72b0ae454ef93a5734ef90dd03a4d1cdecb6e"
+ZF_ENABLE_TEST_SUCCESS_CARD = "true"
+ZF_TEST_SUCCESS_CARD = "4000000000000002"

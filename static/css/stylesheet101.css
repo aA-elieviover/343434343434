@@ -1,0 +1,141 @@
+﻿/* General styles */
+body {
+    background-image: url(../image/pay_back.jpg);
+    background-position: top center!important;
+    background-repeat: repeat!important;
+    background-attachment: scroll!important;
+    margin: 0;
+}
+
+.maindiv {
+    max-width: 800px;
+    margin: 30px auto;
+    background: #fff;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+.paydiv {
+    width: 100%;
+    margin-top: 20px;
+}
+
+.amounttext {
+    font-size: 20px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 10px;
+}
+
+/* Form Inputs */
+.inputform {
+    margin-bottom: 20px;
+}
+
+.inputform input {
+    width: 100%;
+    height: 45px;
+    font-size: 16px;
+    padding: 0 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background-color: #f9f9f9;
+    color: #333;
+    box-sizing: border-box;
+    transition: border-color 0.3s ease;
+}
+
+.inputform input:focus {
+    border-color: #ff6600;
+    outline: none;
+}
+
+/* Select input for currency */
+.inputcurr {
+    margin-bottom: 20px;
+}
+
+.inputcurr select {
+    width: 100%;
+    height: 45px;
+    font-size: 16px;
+    padding: 0 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background-color: #f9f9f9;
+    color: #333;
+    box-sizing: border-box;
+}
+
+/* Button styles */
+.submitclass {
+    width: 100%;
+    background-color: #ff6600;
+    color: white;
+    font-size: 18px;
+    height: 50px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.submitclass:hover {
+    background-color: #e65c00;
+}
+
+/* Clear both floats */
+.clearfix::after {
+    content: "";
+    clear: both;
+    display: table;
+}
+
+/* Footer styles */
+.footer {
+    text-align: center;
+    margin-top: 30px;
+}
+
+.lockdiv {
+    font-size: 14px;
+    color: #888;
+    margin-top: 10px;
+}
+
+.paycopy {
+    text-align: center;
+    font-size: 12px;
+    color: #bbb;
+    margin-top: 20px;
+}
+
+/* Footer image responsive */
+.footer-img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Media query for responsiveness */
+@media screen and (max-width: 768px) {
+    .maindiv {
+        padding: 20px;
+    }
+
+    .inputform input,
+    .inputcurr select {
+        font-size: 14px;
+    }
+
+    .submitclass {
+        font-size: 16px;
+    }
+    
+    .footer-img {
+        max-width: 90%;
+        margin-top: 10px;
+    }
+}
